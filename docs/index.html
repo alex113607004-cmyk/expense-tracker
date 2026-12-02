@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>記帳分析與憑證核對系統</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-900 antialiased m-0 p-0">
+  <div class="min-h-screen flex flex-col">
+    <!-- Header -->
+    <header class="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+      <div class="mx-auto max-w-7xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white font-bold text-sm shrink-0 shadow-sm">
+            NT
+          </div>
+          <div>
+            <h1 class="text-sm sm:text-base font-bold leading-tight text-slate-900">記帳分析與憑證核對系統</h1>
+            <p class="text-xs text-slate-500">記帳表單 (回覆) · 表單回覆 1 · <span id="hdr-count">82</span> 筆紀錄 <span id="hdr-sync-time" class="ml-1"></span></p>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <nav class="flex items-center gap-1" aria-label="主導覽">
+            <button id="tab-dashboard" type="button" class="rounded-lg px-3 py-1.5 text-xs sm:text-sm font-medium transition">支出儀表板</button>
+            <button id="tab-reconcile" type="button" class="rounded-lg px-3 py-1.5 text-xs sm:text-sm font-medium transition">憑證核對中心</button>
+          </nav>
+          <button id="btn-sync-modal" type="button" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
+            自動同步設定
+          </button>
+          <button id="btn-sync-now" type="button" class="hidden rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700">
+            立即同步
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main -->
+    <main class="mx-auto w-full max-w-7xl flex-1 px-4 py-5 space-y-5">
+      <!-- DASHBOARD VIEW -->
+      <div id="view-dashboard" class="space-y-5">
+        <!-- Filter Bar -->
+        <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-xs font-semibold text-slate-500 mr-1">日期範圍</span>
+              <button type="button" data-preset="thisMonth" class="preset-btn rounded-lg px-2.5 py-1 text-xs font-medium border">本月</button>
+              <button type="button" data-preset="lastMonth" class="preset-btn rounded-lg px-2.5 py-1 text-xs font-medium border">上月</button>
+              <button type="button" data-preset="last30" class="preset-btn rounded-lg px-2.5 py-1 text-xs font-medium border">近30天</button>
+              <button type="button" data-preset="last90" class="preset-btn rounded-lg px-2.5 py-1 text-xs font-medium border">近90天</button>
+              <button type="button" data-preset="thisYear" class="preset-btn rounded-lg px-2.5 py-1 text-xs font-medium border">今年</button>
+              <button type="button" data-preset="all" class="preset-btn rounded-lg px-2.5 py-1 text-xs font-medium border">全部</button>
+              <div class="flex items-center gap-1.5 ml-1">
+                <input id="f-start" type="date" aria-label="開始日期" class="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs" />
+                <span class="text-xs text-slate-400">至</span>
+                <input id="f-end" type="date" aria-label="結束日期" class="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs" />
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <input id="f-search" type="text" placeholder="搜尋品項、備註、商家..." class="w-44 sm:w-56 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs focus:border-blue-500 focus:outline-none" />
+              <button id="btn-reset" type="button" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">重設</button>
+            </div>
+          </div>
+          <div id="date-err" class="hidden rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 font-medium">開始日期不可晚於結束日期</div>
+          <div class="space-y-2 text-xs">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="w-16 shrink-0 text-slate-500 font-medium">支出類型</span>
+              <div id="chips-category" class="flex flex-wrap gap-1.5"></div>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="w-16 shrink-0 text-slate-500 font-medium">支付方式</span>
+              <div id="chips-payment" class="flex flex-wrap gap-1.5"></div>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="w-16 shrink-0 text-slate-500 font-medium">核對狀態</span>
+              <div id="chips-recon" class="flex flex-wrap gap-1.5"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- KPI Cards -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <p class="text-xs font-medium text-slate-500">篩選總支出</p>
+            <p id="kpi-total" class="mt-1.5 text-2xl font-bold tabular-nums text-slate-900">NT$ 0</p>
+            <p id="kpi-share" class="mt-1 text-xs text-slate-500">佔全部總額 100.0%</p>
+          </div>
+          <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <p class="text-xs font-medium text-slate-500">筆數與平均單筆</p>
+            <p id="kpi-count" class="mt-1.5 text-2xl font-bold tabular-nums text-slate-900">0 筆</p>
+            <p id="kpi-avg" class="mt-1 text-xs text-slate-500">平均每筆 NT$ 0</p>
+          </div>
+          <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <p class="text-xs font-medium text-slate-500">最高單筆消費</p>
+            <p id="kpi-max" class="mt-1.5 text-2xl font-bold tabular-nums text-slate-900">—</p>
+            <p id="kpi-max-sub" class="mt-1 text-xs text-slate-500 truncate">—</p>
+          </div>
+          <div id="kpi-recon-card" class="cursor-pointer rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:border-blue-400 transition">
+            <p class="text-xs font-medium text-slate-500">憑證核對完成率</p>
+            <p id="kpi-recon-rate" class="mt-1.5 text-2xl font-bold tabular-nums text-emerald-600">0.0%</p>
+            <p id="kpi-recon-sub" class="mt-1 text-xs text-slate-500">點擊前往憑證核對中心</p>
+          </div>
+        </section>
+
+        <!-- Doughnut Breakdown Charts -->
+        <section class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-sm font-semibold text-slate-900">支出類型佔比</h2>
+              <span class="text-xs text-slate-400">點擊可交叉篩選</span>
+            </div>
+            <div id="chart-category" class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center"></div>
+          </div>
+          <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-sm font-semibold text-slate-900">支付方式佔比</h2>
+              <span class="text-xs text-slate-400">點擊可交叉篩選</span>
+            </div>
+            <div id="chart-payment" class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center"></div>
+          </div>
+        </section>
+
+        <!-- Trend Chart -->
+        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h2 class="text-sm font-semibold text-slate-900">支出趨勢</h2>
+            <div class="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
+              <button type="button" data-gran="day" class="gran-btn rounded-md px-3 py-1 font-medium">每日</button>
+              <button type="button" data-gran="week" class="gran-btn rounded-md px-3 py-1 font-medium">每週</button>
+              <button type="button" data-gran="month" class="gran-btn rounded-md px-3 py-1 font-medium">每月</button>
+            </div>
+          </div>
+          <div id="chart-trend" class="w-full overflow-x-auto"></div>
+        </section>
+
+        <!-- Expense Ledger -->
+        <section class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+          <div class="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-100">
+            <div>
+              <h2 class="text-sm font-semibold text-slate-900">支出明細表</h2>
+              <p id="ledger-meta" class="text-xs text-slate-500">共 0 筆</p>
+            </div>
+            <button id="btn-csv" type="button" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">匯出 CSV</button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-200 text-xs sm:text-sm">
+              <thead class="bg-slate-50 text-xs text-slate-500">
+                <tr>
+                  <th class="px-4 py-2.5 text-left"><button type="button" data-sort="d" class="sort-btn font-medium hover:text-slate-900">支出日期 ↕</button></th>
+                  <th class="px-4 py-2.5 text-left"><button type="button" data-sort="c" class="sort-btn font-medium hover:text-slate-900">支出類型 ↕</button></th>
+                  <th class="px-4 py-2.5 text-left font-medium">品項</th>
+                  <th class="px-4 py-2.5 text-right"><button type="button" data-sort="a" class="sort-btn font-medium hover:text-slate-900">金額(元) ↕</button></th>
+                  <th class="px-4 py-2.5 text-left"><button type="button" data-sort="p" class="sort-btn font-medium hover:text-slate-900">支付方式 ↕</button></th>
+                  <th class="px-4 py-2.5 text-left font-medium">備註說明</th>
+                  <th class="px-4 py-2.5 text-left font-medium">核對狀態</th>
+                </tr>
+              </thead>
+              <tbody id="ledger-body" class="divide-y divide-slate-100 bg-white"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- RECONCILIATION VIEW -->
+      <div id="view-reconcile" class="hidden space-y-5">
+        <section class="grid grid-cols-2 sm:grid-cols-5 gap-3" id="recon-kpis"></section>
+
+        <!-- Paste / Upload Receipt Box -->
+        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-semibold text-slate-900">匯入 Email 收據／電子發票／銀行支付通知</h2>
+              <p class="text-xs text-slate-500">支援貼上文字或上傳 .eml / .txt / .html / .json，自動解析台灣電子發票、民國年日期、銀行末四碼並與試算表加權比對</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button id="btn-demo-emails" type="button" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">載入範例憑證測試</button>
+              <button id="btn-exempt-cash" type="button" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">現金批次免核對</button>
+              <label class="cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                上傳檔案
+                <input id="file-upload" type="file" multiple accept=".eml,.txt,.html,.htm,.json" class="hidden" />
+              </label>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+            <input id="em-subject" type="text" placeholder="信件主旨（選填，例：富胖達電子發票開立通知）" class="rounded-lg border border-slate-300 bg-white px-3 py-2" />
+            <input id="em-sender" type="text" placeholder="寄件者（選填，例：invoice@foodpanda.tw）" class="rounded-lg border border-slate-300 bg-white px-3 py-2" />
+          </div>
+          <textarea id="em-content" rows="4" placeholder="貼上電子發票、數位收據或銀行消費通知內容（例：發票號碼 AB-12345678、開立日期 115/12/01、金額 NT$ 155 元、特約商店：熊貓外送）..." class="w-full rounded-lg border border-slate-300 bg-white p-3 text-xs font-mono"></textarea>
+          <div class="flex justify-end">
+            <button id="btn-parse-save" type="button" class="rounded-lg bg-blue-600 text-white px-4 py-2 text-xs font-medium hover:bg-blue-700">解析並自動比對</button>
+          </div>
+        </section>
+
+        <!-- Pairs List -->
+        <section class="space-y-3">
+          <h3 class="text-sm font-semibold text-slate-900">比對結果（自動建議／金額異常／已核對）</h3>
+          <div id="recon-pairs" class="space-y-3"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Auto Sync Modal -->
+  <div id="sync-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+    <div class="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl space-y-4 text-xs">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Google 試算表即時自動同步設定</h3>
+        <button id="btn-close-sync" type="button" class="text-slate-400 hover:text-slate-700 text-lg leading-none">×</button>
+      </div>
+      <p class="text-slate-600 leading-relaxed">
+        貼上您的 Google 試算表「<strong>發佈到網路 → 表單回覆 1 → CSV</strong>」連結，網站就會每 <strong>30 秒</strong>自動檢查並拉取最新的一筆記帳紀錄，無需手動重新部署！
+      </p>
+      <div class="space-y-2">
+        <label class="block font-medium text-slate-700">試算表 CSV 連結（或 Apps Script JSON 連結）</label>
+        <input id="sync-url-input" type="url" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?gid=1433846586&single=true&output=csv" class="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs" />
+      </div>
+      <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 text-slate-600 space-y-1">
+        <p class="font-semibold text-slate-800">取得連結 3 步驟：</p>
+        <p>1. 開啟 Google 試算表《記帳表單 (回覆)》→ 點擊上方「檔案」→「共用」→「發佈到網路」。</p>
+        <p>2. 選擇工作表 <code>表單回覆 1</code>，格式選 <code>逗號分隔值 (.csv)</code> 後按「發佈」。</p>
+        <p>3. 複製連結貼到上方並按「儲存並立即同步」。</p>
+      </div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button id="btn-clear-sync" type="button" class="rounded-lg border border-slate-300 px-3 py-2 text-slate-600 hover:bg-slate-50">清除連結</button>
+        <button id="btn-save-sync" type="button" class="rounded-lg bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700">儲存並立即同步</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast-box" class="fixed bottom-4 right-4 z-50 space-y-2"></div>
+
+  <script>
+    let EXPENSES = [
+      {"id":82,"d":"2026-12-01","c":"飲食","i":"鹽水雞","a":155,"p":"信用卡","n":"熊貓"},
+      {"id":80,"d":"2026-12-01","c":"購物","i":"排球1顆","a":395,"p":"信用卡","n":"蝦皮"},
+      {"id":81,"d":"2026-11-30","c":"生活用品","i":"掛號費","a":310,"p":"現金","n":"聯心診所"},
+      {"id":79,"d":"2026-11-30","c":"飲食","i":"雞腿便當","a":157,"p":"信用卡","n":"熊貓"},
+      {"id":78,"d":"2026-11-30","c":"飲食","i":"醬燒杏鮑菇套餐","a":100,"p":"現金","n":"白陽蔬食"},
+      {"id":77,"d":"2026-11-29","c":"飲食","i":"麻辣燙","a":203,"p":"信用卡","n":"熊貓"},
+      {"id":75,"d":"2026-11-27","c":"飲食","i":"雙拼套餐","a":140,"p":"現金","n":"來客"},
+      {"id":76,"d":"2026-11-26","c":"飲食","i":"梅花豬 原味火鍋","a":230,"p":"信用卡","n":"自己煮"},
+      {"id":73,"d":"2026-11-26","c":"飲食","i":"五菜套餐","a":85,"p":"現金","n":"白陽蔬食"},
+      {"id":74,"d":"2026-11-25","c":"飲食","i":"燒肉","a":100,"p":"現金","n":"燒肉"},
+      {"id":72,"d":"2026-11-25","c":"飲食","i":"蒜泥白肉飯*2","a":200,"p":"現金","n":"竹香"},
+      {"id":71,"d":"2026-11-24","c":"購物","i":"包包","a":3248,"p":"信用卡","n":"Ispo gregory"},
+      {"id":70,"d":"2026-11-23","c":"飲食","i":"兩個麥當勞套餐","a":370,"p":"信用卡","n":"麥當勞"},
+      {"id":69,"d":"2026-11-23","c":"飲食","i":"蔬食套餐","a":85,"p":"現金","n":"松果蔬食"},
+      {"id":68,"d":"2026-11-22","c":"飲食","i":"雞腿套餐","a":275,"p":"信用卡","n":"21"},
+      {"id":67,"d":"2026-11-21","c":"飲食","i":"義大利麵*2+套餐","a":1243,"p":"金融卡","n":"貳樓"},
+      {"id":66,"d":"2026-11-21","c":"飲食","i":"雞蛋糕","a":130,"p":"現金","n":"赤子之心 華泰"},
+      {"id":65,"d":"2026-11-20","c":"飲食","i":"漢堡+義大利麵套餐","a":340,"p":"現金","n":"Daddy"},
+      {"id":64,"d":"2026-11-20","c":"飲食","i":"蔬食套餐","a":85,"p":"現金","n":"松果蔬食"},
+      {"id":63,"d":"2026-11-19","c":"飲食","i":"自助餐","a":99,"p":"現金","n":"宇威"},
+      {"id":62,"d":"2026-11-18","c":"飲食","i":"蔥溫玉豚","a":105,"p":"現金","n":"滿食記"},
+      {"id":61,"d":"2026-11-18","c":"飲食","i":"蒜泥白肉*2","a":200,"p":"現金","n":"竹香"},
+      {"id":60,"d":"2026-11-17","c":"飲食","i":"自助餐","a":92,"p":"信用卡","n":"宇威"},
+      {"id":59,"d":"2026-11-16","c":"飲食","i":"排骨便當","a":110,"p":"現金","n":"池上便當"},
+      {"id":58,"d":"2026-11-16","c":"飲食","i":"自助餐","a":92,"p":"信用卡","n":"宇威"},
+      {"id":57,"d":"2026-11-15","c":"飲食","i":"咖喱飯","a":89,"p":"信用卡","n":"7-11"},
+      {"id":56,"d":"2026-11-15","c":"飲食","i":"牛奶*2、洋芋片一包","a":414,"p":"現金","n":"Costco"},
+      {"id":55,"d":"2026-11-15","c":"飲食","i":"麵包、黑眼豆豆","a":75,"p":"現金","n":"後門麵包店"},
+      {"id":53,"d":"2026-11-13","c":"飲食","i":"自助餐","a":72,"p":"信用卡","n":"宇威"},
+      {"id":54,"d":"2026-11-12","c":"飲食","i":"漢堡套餐","a":170,"p":"信用卡","n":"Daddy"},
+      {"id":52,"d":"2026-11-12","c":"飲食","i":"蒜泥白肉","a":100,"p":"現金","n":"竹香"},
+      {"id":51,"d":"2026-11-11","c":"飲食","i":"蛋炒飯+燙青菜","a":100,"p":"現金","n":"緣杏"},
+      {"id":49,"d":"2026-11-11","c":"生活用品","i":"水壺+私人物品","a":1111,"p":"信用卡","n":"蝦皮"},
+      {"id":48,"d":"2026-11-11","c":"交通","i":"92跳停","a":235,"p":"信用卡","n":"中油"},
+      {"id":47,"d":"2026-11-11","c":"飲食","i":"自助餐","a":88,"p":"信用卡","n":"宇威"},
+      {"id":50,"d":"2026-11-10","c":"飲食","i":"控肉便當","a":100,"p":"現金","n":"竹香"},
+      {"id":46,"d":"2026-11-10","c":"飲食","i":"自助餐+綠茶","a":121,"p":"信用卡","n":"宇威 7-11"},
+      {"id":45,"d":"2026-11-09","c":"飲食","i":"焗烤+蝦汁雞柳","a":330,"p":"現金","n":"迷路"},
+      {"id":44,"d":"2026-11-08","c":"飲食","i":"牛肉焗烤頓飯","a":153,"p":"信用卡","n":"熊貓"},
+      {"id":43,"d":"2026-11-07","c":"飲食","i":"12個鍋貼+酸辣湯","a":119,"p":"現金","n":"八方雲集"},
+      {"id":42,"d":"2026-11-06","c":"飲食","i":"湯包+燙青菜","a":120,"p":"信用卡","n":"傻師傅"},
+      {"id":41,"d":"2026-11-06","c":"飲食","i":"自助餐+綠茶","a":112,"p":"信用卡","n":"松果"},
+      {"id":40,"d":"2026-11-06","c":"生活用品","i":"Charge plus","a":690,"p":"金融卡","n":"Openai"},
+      {"id":39,"d":"2026-11-05","c":"購物","i":"充氣筒","a":49,"p":"信用卡","n":"迪卡儂"},
+      {"id":38,"d":"2026-11-05","c":"飲食","i":"宇威自助餐","a":105,"p":"現金","n":"宇威"},
+      {"id":37,"d":"2026-11-05","c":"飲食","i":"椒麻雞+咖喱蛋包飯","a":280,"p":"現金","n":"時間"},
+      {"id":36,"d":"2026-11-05","c":"購物","i":"機車綁神+除濕袋+蝦皮會員","a":103,"p":"信用卡","n":"蝦皮"},
+      {"id":35,"d":"2026-11-04","c":"飲食","i":"控肉飯","a":100,"p":"現金","n":"竹香"},
+      {"id":34,"d":"2026-11-04","c":"購物","i":"充氣沙發","a":100,"p":"現金","n":"黃偉綸"},
+      {"id":33,"d":"2026-11-04","c":"飲食","i":"夏威夷餐盒","a":141,"p":"現金","n":"達波"},
+      {"id":32,"d":"2026-11-03","c":"購物","i":"鞋子、","a":2811,"p":"信用卡","n":"淘寶"},
+      {"id":31,"d":"2026-11-03","c":"飲食","i":"豆漿","a":25,"p":"信用卡","n":"7-11"},
+      {"id":30,"d":"2026-11-03","c":"飲食","i":"三杯雞","a":100,"p":"現金","n":"竹香"},
+      {"id":29,"d":"2026-11-03","c":"購物","i":"樂事洋芋片 卡拉姆久","a":215,"p":"信用卡","n":"蝦皮"},
+      {"id":28,"d":"2026-11-02","c":"購物","i":"Tangle +鞋帶","a":241,"p":"信用卡","n":"淘寶"},
+      {"id":27,"d":"2026-11-02","c":"飲食","i":"沙朗牛排","a":180,"p":"現金","n":"白鬍子"},
+      {"id":26,"d":"2026-11-02","c":"飲食","i":"宇威","a":78,"p":"信用卡","n":""},
+      {"id":25,"d":"2026-11-01","c":"飲食","i":"螺獅粉","a":198,"p":"信用卡","n":"熊貓"},
+      {"id":24,"d":"2026-10-31","c":"交通","i":"加油","a":103,"p":"信用卡","n":""},
+      {"id":23,"d":"2026-10-31","c":"飲食","i":"地瓜球","a":50,"p":"現金","n":""},
+      {"id":22,"d":"2026-10-31","c":"飲食","i":"芝芝金萱雙Q","a":65,"p":"信用卡","n":"麻古"},
+      {"id":21,"d":"2026-10-31","c":"生活用品","i":"洗衣服","a":30,"p":"現金","n":""},
+      {"id":20,"d":"2026-10-30","c":"飲食","i":"菠蘿麵包","a":27,"p":"現金","n":"7-11"},
+      {"id":19,"d":"2026-10-30","c":"飲食","i":"鹹水雞","a":130,"p":"現金","n":"後門鹹水雞"},
+      {"id":18,"d":"2026-10-29","c":"飲食","i":"燒肉燒鴨","a":100,"p":"現金","n":"燒臘"},
+      {"id":17,"d":"2026-10-29","c":"飲食","i":"福勝亭*2","a":419,"p":"信用卡","n":"熊貓"},
+      {"id":16,"d":"2026-10-28","c":"生活用品","i":"烘衣服","a":20,"p":"現金","n":""},
+      {"id":15,"d":"2026-10-28","c":"飲食","i":"麥當勞漢堡套餐*2","a":367,"p":"現金","n":"麥當勞"},
+      {"id":14,"d":"2026-10-28","c":"飲食","i":"雞肉絲 蒜泥白肉","a":195,"p":"現金","n":"竹香"},
+      {"id":13,"d":"2026-10-28","c":"飲食","i":"飯糰+影印","a":34,"p":"現金","n":"7-11"},
+      {"id":12,"d":"2026-10-27","c":"飲食","i":"三杯雞","a":95,"p":"現金","n":"竹香"},
+      {"id":11,"d":"2026-10-27","c":"飲食","i":"沙朗牛排","a":218,"p":"信用卡","n":"熊貓"},
+      {"id":10,"d":"2026-10-22","c":"生活用品","i":"洗衣服","a":30,"p":"現金","n":""},
+      {"id":9,"d":"2026-10-22","c":"飲食","i":"三杯雞便當","a":95,"p":"現金","n":"竹香"},
+      {"id":8,"d":"2026-10-22","c":"生活用品","i":"小衛生紙+濕紙巾","a":111,"p":"信用卡","n":"蝦皮"},
+      {"id":7,"d":"2026-10-21","c":"生活用品","i":"Apple Pencil筆尖*2","a":114,"p":"信用卡","n":"蝦皮"},
+      {"id":5,"d":"2026-10-21","c":"飲食","i":"竹香","a":100,"p":"現金","n":""},
+      {"id":6,"d":"2026-10-20","c":"飲食","i":"鮪魚玉米壓磚+墨西哥辣牛肉吧","a":203,"p":"現金","n":"熊貓"},
+      {"id":1,"d":"2026-10-20","c":"購物","i":"5包火辣雞","a":186,"p":"未填寫","n":"蝦皮"},
+      {"id":4,"d":"2026-10-19","c":"飲食","i":"南蠻雞腿+蔥鹽里肌豬排","a":420,"p":"現金","n":"阿米零"},
+      {"id":3,"d":"2026-10-19","c":"飲食","i":"豆漿*2+horoyoi *3","a":175,"p":"信用卡","n":"7-11"},
+      {"id":2,"d":"2026-10-18","c":"購物","i":"Levi牛仔褲","a":1280,"p":"信用卡","n":"蝦皮"}
+    ];
+
+    const ALIASES = {
+      foodpanda: ['foodpanda','熊貓','富胖達','富胖達股份有限公司'],
+      shopee: ['shopee','蝦皮','蝦皮購物','樂購蝦皮'],
+      '7-11': ['7-11','7-eleven','統一超商','小七'],
+      mcdonalds: ['mcdonald','麥當勞','和德昌'],
+      cpc: ['cpc','中油','台灣中油'],
+      openai: ['openai','chatgpt'],
+      '21plus': ['21plus','21世紀','21風味館','21'],
+      costco: ['costco','好市多'],
+      second_floor: ['貳樓','second floor'],
+      taobao: ['淘寶','taobao','天貓'],
+      ispo: ['ispo','伊仕柏','摩曼頓','星裕國際']
+    };
+
+    const CHART_COLORS = ['#2563eb','#10b981','#f59e0b','#8b5cf6','#ec4899','#06b6d4','#f97316','#64748b'];
+    const RECON_LABELS = { matched:'已核對', suggested:'待確認', discrepancy:'金額異常', unmatched:'未核對', exempt:'免核對' };
+    const RECON_BADGE = {
+      matched: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+      suggested: 'bg-amber-100 text-amber-800 border-amber-200',
+      discrepancy: 'bg-rose-100 text-rose-800 border-rose-200',
+      unmatched: 'bg-slate-100 text-slate-700 border-slate-200',
+      exempt: 'bg-indigo-50 text-indigo-700 border-indigo-200'
+    };
+    const DOC_LABELS = { e_invoice:'電子發票', receipt:'數位收據', bank_notification:'銀行通知', unknown:'其他憑證' };
+
+    const STORE_KEY = 'tw_expense_recon_gh_v1';
+    const SYNC_URL_KEY = 'tw_expense_sync_url_v1';
+    let store = { emails: [], links: [], exemptIds: [] };
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+      if (saved && Array.isArray(saved.emails)) store = saved;
+    } catch {}
+    const saveStore = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch {} };
+
+    const state = {
+      tab: 'dashboard',
+      startDate: '',
+      endDate: '',
+      preset: 'all',
+      categories: new Set(),
+      payments: new Set(),
+      recons: new Set(),
+      search: '',
+      gran: 'day',
+      sortBy: 'd',
+      sortDir: 'desc'
+    };
+
+    const fmtTWD = (n) => (n == null || Number.isNaN(n)) ? '—' : `NT$ ${Math.round(n).toLocaleString('zh-TW')}`;
+    const fmtPct = (n) => `${n.toFixed(1)}%`;
+
+    function toast(msg, tone = 'info') {
+      const box = document.getElementById('toast-box');
+      const el = document.createElement('div');
+      el.className = `rounded-xl border px-4 py-2.5 text-xs font-medium shadow-lg ${
+        tone === 'success' ? 'bg-emerald-50 border-emerald-200 text-emerald-900' :
+        tone === 'error' ? 'bg-rose-50 border-rose-200 text-rose-900' :
+        'bg-slate-900 border-slate-800 text-white'
+      }`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 3500);
+    }
+
+    // CSV line parser for Google Sheet Published CSV live sync
+    function parseCSV(text) {
+      const rows = [];
+      let row = [], cur = '', inQ = false;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (inQ) {
+          if (ch === '"' && text[i+1] === '"') { cur += '"'; i++; }
+          else if (ch === '"') inQ = false;
+          else cur += ch;
+        } else {
+          if (ch === '"') inQ = true;
+          else if (ch === ',') { row.push(cur); cur = ''; }
+          else if (ch === '\n' || ch === '\r') {
+            if (ch === '\r' && text[i+1] === '\n') i++;
+            row.push(cur); rows.push(row); row = []; cur = '';
+          } else cur += ch;
+        }
+      }
+      if (cur || row.length) { row.push(cur); rows.push(row); }
+      return rows;
+    }
+
+    function normalizeDateStr(raw) {
+      if (!raw) return '';
+      const m = String(raw).trim().match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+      if (m) return `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;
+      return '';
+    }
+
+    async function syncFromUrl(silent = false) {
+      const url = localStorage.getItem(SYNC_URL_KEY);
+      if (!url) return;
+      try {
+        const res = await fetch(url + (url.includes('?') ? '&' : '?') + '_t=' + Date.now());
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const text = await res.text();
+        let parsed = [];
+        if (text.trim().startsWith('[') || text.trim().startsWith('{')) {
+          const json = JSON.parse(text);
+          const arr = Array.isArray(json) ? json : (json.items || json.data || []);
+          parsed = arr.map((r, idx) => ({
+            id: idx + 1,
+            d: normalizeDateStr(r.expenseDate || r['支出日期'] || r.d),
+            c: String(r.category || r['支出類型'] || r.c || '未分類').trim(),
+            i: String(r.item || r['品項'] || r.i || '').trim(),
+            a: parseFloat(String(r.amount ?? r['金額(元)'] ?? r.a ?? 0).replace(/,/g, '')) || 0,
+            p: String(r.paymentMethod || r['支付方式'] || r.p || '').trim() || '未填寫',
+            n: String(r.note || r['備註說明'] || r.n || '').trim()
+          })).filter(r => r.d && r.i);
+        } else {
+          const rows = parseCSV(text);
+          for (let i = 1; i < rows.length; i++) {
+            const cols = rows[i];
+            if (!cols || cols.length < 5) continue;
+            const d = normalizeDateStr(cols[1]);
+            const item = (cols[3] || '').trim();
+            const amt = parseFloat(String(cols[4] || '').replace(/,/g, ''));
+            if (!d || !item || Number.isNaN(amt)) continue;
+            parsed.push({
+              id: i,
+              d,
+              c: (cols[2] || '').trim() || '未分類',
+              i: item,
+              a: amt,
+              p: (cols[5] || '').trim() || '未填寫',
+              n: (cols[6] || '').trim()
+            });
+          }
+        }
+        if (parsed.length > 0) {
+          const prevLen = EXPENSES.length;
+          EXPENSES = parsed;
+          document.getElementById('hdr-count').textContent = String(EXPENSES.length);
+          const now = new Date().toLocaleTimeString('zh-TW', { hour12: false });
+          document.getElementById('hdr-sync-time').textContent = `· 已同步 ${now}`;
+          if (!silent || parsed.length !== prevLen) {
+            toast(`已從 Google 試算表同步 ${parsed.length} 筆紀錄`, 'success');
+          }
+          render();
+        }
+      } catch (err) {
+        if (!silent) toast(`同步失敗：${err.message}`, 'error');
+      }
+    }
+
+    function getExpenseReconState(expId) {
+      if (store.exemptIds.includes(expId)) return 'exempt';
+      const ls = store.links.filter(l => l.expenseId === expId && l.status !== 'rejected');
+      if (ls.some(l => l.status === 'matched')) return 'matched';
+      if (ls.some(l => l.status === 'discrepancy')) return 'discrepancy';
+      if (ls.some(l => l.status === 'suggested')) return 'suggested';
+      return 'unmatched';
+    }
+
+    function canonicalMerchant(text) {
+      const low = (text || '').toLowerCase();
+      for (const [canon, list] of Object.entries(ALIASES)) {
+        if (list.some(a => low.includes(a))) return canon;
+      }
+      return '';
+    }
+
+    function parseEmailText(subject, sender, content) {
+      const full = `${subject}\n${sender}\n${content}`;
+      const invM = full.match(/\b([A-Z]{2})[-\s]?(\d{8})\b/);
+      const invoiceNumber = invM ? `${invM[1]}-${invM[2]}` : null;
+      const bankList = ['國泰世華','中國信託','玉山銀行','台新銀行','台北富邦','富邦銀行','永豐銀行','第一銀行','華南銀行','兆豐銀行','星展銀行'];
+      const bankName = bankList.find(b => full.includes(b)) || null;
+      const cardM = full.match(/(?:末四碼|後四碼|卡號[*xX•\-]+)\s*[:：]?\s*(\d{4})/);
+      const cardLast4 = cardM ? cardM[1] : null;
+      let docType = 'unknown';
+      if (invoiceNumber || /電子發票|統一發票|開立通知/.test(full)) docType = 'e_invoice';
+      else if (bankName || /消費通知|刷卡通知|授權通知/.test(full)) docType = 'bank_notification';
+      else if (/收據|訂單確認|付款成功|receipt|invoice/i.test(full)) docType = 'receipt';
+
+      let txDate = null;
+      const isoM = full.match(/(20\d{2})[-/年.](\d{1,2})[-/月.](\d{1,2})/);
+      if (isoM) txDate = `${isoM[1]}-${isoM[2].padStart(2,'0')}-${isoM[3].padStart(2,'0')}`;
+      else {
+        const rocM = full.match(/(?:民國\s*)?(1[01]\d)[-/年.](\d{1,2})[-/月.](\d{1,2})/);
+        if (rocM) txDate = `${Number(rocM[1])+1911}-${rocM[2].padStart(2,'0')}-${rocM[3].padStart(2,'0')}`;
+      }
+
+      let amount = null;
+      const amtM = full.match(/(?:消費金額|交易金額|刷卡金額|發票金額|實付金額|總金額|總計|合計|金額|NT\$|NTD|TWD)\s*[:：]?\s*(?:NT\$|\$)?\s*([\d,]+(?:\.\d{1,2})?)/i)
+        || full.match(/([\d,]+(?:\.\d{1,2})?)\s*元/);
+      if (amtM) amount = parseFloat(amtM[1].replace(/,/g, ''));
+
+      const merchM = full.match(/(?:特約商店|商店名稱|商家名稱|賣方名稱|商店|店家)\s*[:：]\s*([^\r\n,，;；]{2,40})/);
+      const merchantNorm = canonicalMerchant(full);
+      const merchantRaw = merchM ? merchM[1].trim() : (merchantNorm || subject || sender || '未知商家');
+      const paymentHint = /金融卡|debit/i.test(full) ? '金融卡' : ((/信用卡|刷卡|visa|mastercard/i.test(full) || cardLast4 || bankName) ? '信用卡' : null);
+
+      return { id: Date.now() + Math.floor(Math.random()*1000), subject, sender, content, docType, txDate, amount, merchantRaw, merchantNorm, invoiceNumber, bankName, cardLast4, paymentHint };
+    }
+
+    function autoMatchEmail(em) {
+      let best = null;
+      for (const exp of EXPENSES) {
+        if (store.exemptIds.includes(exp.id)) continue;
+        let amtScore = 0, dateScore = 0, merchScore = 0, payScore = 0, isDisc = false, discReason = '';
+        if (em.amount != null) {
+          const diff = Math.abs(em.amount - exp.a);
+          if (diff < 0.01) amtScore = 45;
+          else if (diff <= Math.max(50, exp.a * 0.05)) { amtScore = 25; isDisc = true; discReason = `金額差異 NT$${em.amount - exp.a > 0 ? '+' : ''}${em.amount - exp.a}`; }
+        }
+        if (em.txDate) {
+          const days = Math.abs((new Date(em.txDate) - new Date(exp.d)) / 86400000);
+          if (days === 0) dateScore = 25;
+          else if (days <= 3) dateScore = Math.round(25 * (1 - days / 4));
+          else continue;
+        }
+        const expCanon = canonicalMerchant(`${exp.i} ${exp.n}`);
+        if (expCanon && em.merchantNorm && expCanon === em.merchantNorm) merchScore = 20;
+        else if (em.merchantRaw && (`${exp.i} ${exp.n}`).toLowerCase().includes(em.merchantRaw.toLowerCase())) merchScore = 15;
+        if (em.paymentHint && exp.p === em.paymentHint) payScore = 10;
+
+        const score = amtScore + dateScore + merchScore + payScore;
+        const status = isDisc ? (score >= 55 ? 'discrepancy' : null) : (score >= 65 ? 'suggested' : null);
+        if (status && (!best || score > best.score)) {
+          best = { id: Date.now() + Math.floor(Math.random()*10000), expenseId: exp.id, emailId: em.id, status, score, breakdown: { amtScore, dateScore, merchScore, payScore }, discReason };
+        }
+      }
+      if (best) store.links.push(best);
+      return best;
+    }
+
+    function applyPreset(key) {
+      state.preset = key;
+      const now = new Date();
+      const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(now);
+      const [y, m] = today.split('-').map(Number);
+      const addDays = (iso, delta) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + delta); return d.toISOString().slice(0,10); };
+      if (key === 'all') { state.startDate = ''; state.endDate = ''; }
+      else if (key === 'thisMonth') { state.startDate = `${y}-${String(m).padStart(2,'0')}-01`; state.endDate = today; }
+      else if (key === 'lastMonth') {
+        const py = m === 1 ? y - 1 : y, pm = m === 1 ? 12 : m - 1;
+        const ld = new Date(Date.UTC(py, pm, 0)).getUTCDate();
+        state.startDate = `${py}-${String(pm).padStart(2,'0')}-01`; state.endDate = `${py}-${String(pm).padStart(2,'0')}-${String(ld).padStart(2,'0')}`;
+      }
+      else if (key === 'last30') { state.startDate = addDays(today, -29); state.endDate = today; }
+      else if (key === 'last90') { state.startDate = addDays(today, -89); state.endDate = today; }
+      else if (key === 'thisYear') { state.startDate = `${y}-01-01`; state.endDate = today; }
+      document.getElementById('f-start').value = state.startDate;
+      document.getElementById('f-end').value = state.endDate;
+      render();
+    }
+
+    function getFiltered() {
+      const q = state.search.trim().toLowerCase();
+      return EXPENSES.filter(e => {
+        if (state.startDate && e.d < state.startDate) return false;
+        if (state.endDate && e.d > state.endDate) return false;
+        if (state.categories.size && !state.categories.has(e.c)) return false;
+        if (state.payments.size && !state.payments.has(e.p)) return false;
+        if (state.recons.size && !state.recons.has(getExpenseReconState(e.id))) return false;
+        if (q && !`${e.i} ${e.n} ${e.c} ${e.p}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+    }
+
+    function renderDonut(containerId, items, total, filterSet, colorOffset = 0) {
+      const el = document.getElementById(containerId);
+      if (!items.length) {
+        el.innerHTML = '<p class="col-span-2 py-8 text-center text-xs text-slate-400">無符合資料</p>';
+        return;
+      }
+      const r = 64, cx = 80, cy = 80, C = 2 * Math.PI * r;
+      let offset = 0;
+      const segs = items.map((it, idx) => {
+        const len = total > 0 ? (it.amount / total) * C : 0;
+        const color = CHART_COLORS[(idx + colorOffset) % CHART_COLORS.length];
+        const seg = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${color}" stroke-width="24" stroke-dasharray="${len} ${C - len}" stroke-dashoffset="${-offset}" class="cursor-pointer transition-opacity hover:opacity-80" data-label="${it.label}"></circle>`;
+        offset += len;
+        return seg;
+      }).join('');
+
+      const listHtml = items.map((it, idx) => {
+        const color = CHART_COLORS[(idx + colorOffset) % CHART_COLORS.length];
+        const active = filterSet.has(it.label);
+        return `<button type="button" data-label="${it.label}" class="w-full flex items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs transition ${active ? 'bg-blue-50 font-semibold' : 'hover:bg-slate-50'}">
+          <span class="flex items-center gap-2 min-w-0">
+            <span class="h-2.5 w-2.5 rounded-full shrink-0" style="background:${color}"></span>
+            <span class="truncate text-slate-800">${it.label}</span>
+            <span class="text-slate-400">(${it.count})</span>
+          </span>
+          <span class="shrink-0 ml-2 tabular-nums">
+            <span class="font-semibold text-slate-900">${fmtTWD(it.amount)}</span>
+            <span class="ml-2 inline-block w-12 text-right text-blue-600 font-medium">${fmtPct(it.pct)}</span>
+          </span>
+        </button>`;
+      }).join('');
+
+      el.innerHTML = `
+        <div class="flex justify-center">
+          <svg viewBox="0 0 160 160" class="w-40 h-40 -rotate-90">${segs}</svg>
+        </div>
+        <div class="space-y-1">${listHtml}</div>
+      `;
+      el.querySelectorAll('[data-label]').forEach(node => {
+        node.addEventListener('click', () => {
+          const lb = node.getAttribute('data-label');
+          if (filterSet.has(lb)) filterSet.delete(lb); else filterSet.add(lb);
+          render();
+        });
+      });
+    }
+
+    function renderTrend(rows) {
+      const el = document.getElementById('chart-trend');
+      const map = new Map();
+      for (const r of rows) {
+        let key = r.d;
+        if (state.gran === 'month') key = r.d.slice(0, 7);
+        else if (state.gran === 'week') {
+          const dt = new Date(r.d + 'T00:00:00Z');
+          const day = dt.getUTCDay() || 7;
+          dt.setUTCDate(dt.getUTCDate() - day + 1);
+          key = dt.toISOString().slice(0, 10);
+        }
+        map.set(key, (map.get(key) || 0) + r.a);
+      }
+      const pts = [...map.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+      if (!pts.length) {
+        el.innerHTML = '<p class="py-8 text-center text-xs text-slate-400">無趨勢資料</p>';
+        return;
+      }
+      const maxVal = Math.max(...pts.map(p => p[1]), 1);
+      const barW = Math.max(24, Math.min(48, Math.floor(680 / pts.length)));
+      const gap = 10;
+      const W = Math.max(520, pts.length * (barW + gap) + 56);
+      const H = 200;
+      const bars = pts.map(([k, v], i) => {
+        const h = Math.max(3, Math.round((v / maxVal) * (H - 48)));
+        const x = 44 + i * (barW + gap);
+        const y = H - 28 - h;
+        const shortK = state.gran === 'month' ? k : k.slice(5);
+        return `<g>
+          <rect x="${x}" y="${y}" width="${barW}" height="${h}" rx="4" fill="#2563eb" opacity="0.9"><title>${k}: ${fmtTWD(v)}</title></rect>
+          <text x="${x + barW/2}" y="${H - 10}" text-anchor="middle" fill="#64748b" font-size="11">${shortK}</text>
+        </g>`;
+      }).join('');
+      el.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" class="block">
+        <line x1="40" y1="${H-28}" x2="${W-8}" y2="${H-28}" stroke="#e2e8f0" />
+        <text x="36" y="24" text-anchor="end" fill="#64748b" font-size="11">${Math.round(maxVal)}</text>
+        <text x="36" y="${H-28}" text-anchor="end" fill="#64748b" font-size="11">0</text>
+        ${bars}
+      </svg>`;
+    }
+
+    function renderReconcile() {
+      const counts = { matched:0, suggested:0, discrepancy:0, unmatched:0, exempt:0 };
+      EXPENSES.forEach(e => counts[getExpenseReconState(e.id)]++);
+      const nonExempt = EXPENSES.length - counts.exempt;
+      const rate = nonExempt > 0 ? (counts.matched / nonExempt) * 100 : 0;
+
+      document.getElementById('recon-kpis').innerHTML = [
+        ['已核對', counts.matched, 'text-emerald-700'],
+        ['待確認建議', counts.suggested, 'text-amber-600'],
+        ['金額異常', counts.discrepancy, 'text-rose-600'],
+        ['未核對支出', counts.unmatched, 'text-slate-800'],
+        ['核對完成率', fmtPct(rate), 'text-blue-700']
+      ].map(([lb, v, cls]) => `<div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <p class="text-xs text-slate-500">${lb}</p>
+        <p class="mt-1 text-xl font-bold tabular-nums ${cls}">${v}</p>
+      </div>`).join('');
+
+      const activeLinks = store.links.filter(l => l.status !== 'rejected');
+      const box = document.getElementById('recon-pairs');
+      if (!activeLinks.length) {
+        box.innerHTML = `<div class="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-xs text-slate-500">
+          尚未匯入任何憑證。請貼上電子發票／收據／銀行消費通知，或點擊「載入範例憑證測試」體驗自動核對流程。
+        </div>`;
+        return;
+      }
+      box.innerHTML = activeLinks.map(l => {
+        const exp = EXPENSES.find(e => e.id === l.expenseId);
+        const em = store.emails.find(m => m.id === l.emailId);
+        if (!exp || !em) return '';
+        const stLabel = RECON_LABELS[l.status] || l.status;
+        return `<div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-3 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="rounded-full border px-2.5 py-0.5 font-semibold ${RECON_BADGE[l.status] || ''}">${stLabel}</span>
+              <span class="font-bold text-slate-800">匹配分數 ${l.score} / 100</span>
+              <span class="text-slate-500">金額+${l.breakdown.amtScore} · 日期+${l.breakdown.dateScore} · 商家+${l.breakdown.merchScore} · 支付+${l.breakdown.payScore}</span>
+            </div>
+            <div class="flex gap-2">
+              ${l.status !== 'matched' ? `
+                <button type="button" data-act="confirm" data-id="${l.id}" class="recon-act rounded-lg bg-emerald-600 text-white px-3 py-1 font-medium hover:bg-emerald-700">確認核對</button>
+                <button type="button" data-act="reject" data-id="${l.id}" class="recon-act rounded-lg border border-rose-200 bg-rose-50 text-rose-700 px-2.5 py-1 hover:bg-rose-100">拒絕</button>
+              ` : `
+                <button type="button" data-act="unpair" data-id="${l.id}" class="recon-act rounded-lg border border-slate-300 px-2.5 py-1 text-slate-600 hover:bg-slate-50">解除配對</button>
+              `}
+            </div>
+          </div>
+          ${l.discReason ? `<div class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-rose-700 font-medium">${l.discReason}</div>` : ''}
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-1">
+              <p class="text-slate-400 font-semibold">試算表支出紀錄</p>
+              <p class="text-sm font-bold text-slate-900">${exp.i} · ${fmtTWD(exp.a)}</p>
+              <p class="text-slate-600">${exp.d} · ${exp.c} · ${exp.p} ${exp.n ? '· '+exp.n : ''}</p>
+            </div>
+            <div class="rounded-xl border border-blue-200/70 bg-blue-50/40 p-3 space-y-1">
+              <p class="text-blue-600 font-semibold">Email 憑證（${DOC_LABELS[em.docType]}）</p>
+              <p class="text-sm font-bold text-slate-900">${em.merchantRaw} · ${fmtTWD(em.amount)}</p>
+              <p class="text-slate-600">${em.txDate || '—'} ${em.invoiceNumber ? '· 發票 '+em.invoiceNumber : ''} ${em.bankName ? '· '+em.bankName : ''} ${em.cardLast4 ? '(末四碼 '+em.cardLast4+')' : ''}</p>
+            </div>
+          </div>
+        </div>`;
+      }).join('');
+
+      box.querySelectorAll('.recon-act').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = Number(btn.getAttribute('data-id'));
+          const act = btn.getAttribute('data-act');
+          if (act === 'confirm') {
+            const lk = store.links.find(x => x.id === id);
+            if (lk) lk.status = 'matched';
+            toast('已確認核對', 'success');
+          } else if (act === 'reject') {
+            const lk = store.links.find(x => x.id === id);
+            if (lk) lk.status = 'rejected';
+            toast('已拒絕建議');
+          } else if (act === 'unpair') {
+            store.links = store.links.filter(x => x.id !== id);
+            toast('已解除配對');
+          }
+          saveStore();
+          render();
+        });
+      });
+    }
+
+    function render() {
+      document.getElementById('view-dashboard').classList.toggle('hidden', state.tab !== 'dashboard');
+      document.getElementById('view-reconcile').classList.toggle('hidden', state.tab !== 'reconcile');
+      document.getElementById('tab-dashboard').className = `rounded-lg px-3 py-1.5 text-xs sm:text-sm font-medium transition ${state.tab==='dashboard' ? 'bg-blue-50 text-blue-700' : 'text-slate-600 hover:bg-slate-100'}`;
+      document.getElementById('tab-reconcile').className = `rounded-lg px-3 py-1.5 text-xs sm:text-sm font-medium transition ${state.tab==='reconcile' ? 'bg-blue-50 text-blue-700' : 'text-slate-600 hover:bg-slate-100'}`;
+
+      const hasSyncUrl = Boolean(localStorage.getItem(SYNC_URL_KEY));
+      document.getElementById('btn-sync-now').classList.toggle('hidden', !hasSyncUrl);
+
+      document.querySelectorAll('.preset-btn').forEach(b => {
+        const active = b.getAttribute('data-preset') === state.preset;
+        b.className = `preset-btn rounded-lg px-2.5 py-1 text-xs font-medium border transition ${active ? 'bg-blue-600 text-white border-blue-600' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}`;
+      });
+      document.querySelectorAll('.gran-btn').forEach(b => {
+        const active = b.getAttribute('data-gran') === state.gran;
+        b.className = `gran-btn rounded-md px-3 py-1 font-medium transition ${active ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`;
+      });
+
+      const dateBad = Boolean(state.startDate && state.endDate && state.startDate > state.endDate);
+      document.getElementById('date-err').classList.toggle('hidden', !dateBad);
+      if (dateBad) return;
+
+      const allCats = [...new Set(EXPENSES.map(e => e.c))];
+      const allPays = [...new Set(EXPENSES.map(e => e.p))];
+      const renderChips = (elId, list, set, activeCls, labelMap) => {
+        const el = document.getElementById(elId);
+        el.innerHTML = list.map(v => {
+          const on = set.has(v);
+          return `<button type="button" data-val="${v}" class="rounded-full px-3 py-1 border text-xs font-medium transition ${on ? activeCls : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'}">${labelMap ? labelMap[v] : v}</button>`;
+        }).join('');
+        el.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+          const val = b.getAttribute('data-val');
+          if (set.has(val)) set.delete(val); else set.add(val);
+          render();
+        }));
+      };
+      renderChips('chips-category', allCats, state.categories, 'bg-blue-50 border-blue-500 text-blue-700');
+      renderChips('chips-payment', allPays, state.payments, 'bg-emerald-50 border-emerald-500 text-emerald-700');
+      renderChips('chips-recon', ['matched','suggested','discrepancy','unmatched','exempt'], state.recons, 'bg-slate-900 border-slate-900 text-white', RECON_LABELS);
+
+      const rows = getFiltered();
+      const allTotal = EXPENSES.reduce((s, e) => s + e.a, 0);
+      const total = rows.reduce((s, e) => s + e.a, 0);
+      const avg = rows.length ? total / rows.length : 0;
+      const maxRow = rows.reduce((m, e) => (!m || e.a > m.a ? e : m), null);
+      const nonExempt = rows.filter(e => getExpenseReconState(e.id) !== 'exempt');
+      const matchedCnt = nonExempt.filter(e => getExpenseReconState(e.id) === 'matched').length;
+      const reconRate = nonExempt.length ? (matchedCnt / nonExempt.length) * 100 : 0;
+
+      document.getElementById('kpi-total').textContent = fmtTWD(total);
+      document.getElementById('kpi-share').textContent = `佔全部總額 ${fmtPct(allTotal ? (total / allTotal) * 100 : 0)}`;
+      document.getElementById('kpi-count').textContent = `${rows.length} 筆`;
+      document.getElementById('kpi-avg').textContent = `平均每筆 ${fmtTWD(avg)}`;
+      document.getElementById('kpi-max').textContent = maxRow ? fmtTWD(maxRow.a) : '—';
+      document.getElementById('kpi-max-sub').textContent = maxRow ? `${maxRow.i} (${maxRow.d})` : '無符合資料';
+      document.getElementById('kpi-recon-rate').textContent = fmtPct(reconRate);
+      document.getElementById('kpi-recon-sub').textContent = `已核對 ${matchedCnt} / ${nonExempt.length} 筆（點擊前往核對）`;
+
+      const groupBy = (key) => {
+        const m = new Map();
+        rows.forEach(r => {
+          const cur = m.get(r[key]) || { label: r[key], amount: 0, count: 0 };
+          cur.amount += r.a; cur.count += 1;
+          m.set(r[key], cur);
+        });
+        return [...m.values()].sort((a, b) => b.amount - a.amount).map(x => ({ ...x, pct: total ? (x.amount / total) * 100 : 0 }));
+      };
+      renderDonut('chart-category', groupBy('c'), total, state.categories, 0);
+      renderDonut('chart-payment', groupBy('p'), total, state.payments, 2);
+      renderTrend(rows);
+
+      const sorted = [...rows].sort((a, b) => {
+        const dir = state.sortDir === 'asc' ? 1 : -1;
+        if (state.sortBy === 'a') return (a.a - b.a) * dir;
+        return String(a[state.sortBy]).localeCompare(String(b[state.sortBy])) * dir;
+      });
+      document.getElementById('ledger-meta').textContent = `共 ${sorted.length} 筆符合條件的支出紀錄`;
+      document.getElementById('ledger-body').innerHTML = sorted.length ? sorted.map(r => {
+        const st = getExpenseReconState(r.id);
+        return `<tr class="hover:bg-blue-50/40">
+          <td class="px-4 py-2.5 font-mono text-xs whitespace-nowrap text-slate-700">${r.d}</td>
+          <td class="px-4 py-2.5 whitespace-nowrap"><span class="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">${r.c}</span></td>
+          <td class="px-4 py-2.5 font-medium text-slate-900">${r.i}</td>
+          <td class="px-4 py-2.5 text-right font-semibold tabular-nums whitespace-nowrap text-slate-900">${fmtTWD(r.a)}</td>
+          <td class="px-4 py-2.5 whitespace-nowrap text-xs text-slate-700">${r.p}</td>
+          <td class="px-4 py-2.5 text-xs text-slate-500">${r.n || '—'}</td>
+          <td class="px-4 py-2.5 whitespace-nowrap"><span class="rounded-full border px-2.5 py-0.5 text-xs font-medium ${RECON_BADGE[st]}">${RECON_LABELS[st]}</span></td>
+        </tr>`;
+      }).join('') : '<tr><td colspan="7" class="px-4 py-10 text-center text-xs text-slate-400">找不到符合篩選條件的支出紀錄</td></tr>';
+
+      renderReconcile();
+    }
+
+    // Event bindings
+    document.getElementById('tab-dashboard').addEventListener('click', () => { state.tab = 'dashboard'; render(); });
+    document.getElementById('tab-reconcile').addEventListener('click', () => { state.tab = 'reconcile'; render(); });
+    document.getElementById('kpi-recon-card').addEventListener('click', () => { state.tab = 'reconcile'; render(); });
+    document.querySelectorAll('.preset-btn').forEach(b => b.addEventListener('click', () => applyPreset(b.getAttribute('data-preset'))));
+    document.querySelectorAll('.gran-btn').forEach(b => b.addEventListener('click', () => { state.gran = b.getAttribute('data-gran'); render(); }));
+    document.querySelectorAll('.sort-btn').forEach(b => b.addEventListener('click', () => {
+      const col = b.getAttribute('data-sort');
+      if (state.sortBy === col) state.sortDir = state.sortDir === 'desc' ? 'asc' : 'desc';
+      else { state.sortBy = col; state.sortDir = 'desc'; }
+      render();
+    }));
+    document.getElementById('f-start').addEventListener('change', e => { state.preset = null; state.startDate = e.target.value; render(); });
+    document.getElementById('f-end').addEventListener('change', e => { state.preset = null; state.endDate = e.target.value; render(); });
+    document.getElementById('f-search').addEventListener('input', e => { state.search = e.target.value; render(); });
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      state.categories.clear(); state.payments.clear(); state.recons.clear(); state.search = '';
+      document.getElementById('f-search').value = '';
+      applyPreset('all');
+    });
+
+    document.getElementById('btn-csv').addEventListener('click', () => {
+      const rows = getFiltered();
+      const lines = [['支出日期','支出類型','品項','金額(元)','支付方式','備註說明','核對狀態'].join(',')];
+      rows.forEach(r => lines.push([r.d, r.c, `"${r.i.replace(/"/g,'""')}"`, r.a, r.p, `"${r.n.replace(/"/g,'""')}"`, RECON_LABELS[getExpenseReconState(r.id)]].join(',')));
+      const blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'expenses.csv';
+      a.click();
+      toast('已匯出 CSV 檔案', 'success');
+    });
+
+    document.getElementById('btn-parse-save').addEventListener('click', () => {
+      const content = document.getElementById('em-content').value.trim();
+      if (!content) return toast('請先貼上信件內容', 'error');
+      const em = parseEmailText(document.getElementById('em-subject').value.trim(), document.getElementById('em-sender').value.trim(), content);
+      store.emails.push(em);
+      const match = autoMatchEmail(em);
+      saveStore();
+      document.getElementById('em-subject').value = '';
+      document.getElementById('em-sender').value = '';
+      document.getElementById('em-content').value = '';
+      toast(match ? `解析成功並產生比對建議（分數 ${match.score}）` : '已匯入憑證（目前無自動比對建議）', 'success');
+      render();
+    });
+
+    document.getElementById('file-upload').addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []);
+      let matched = 0;
+      for (const f of files) {
+        const txt = await f.text();
+        const em = parseEmailText(f.name, '', txt);
+        store.emails.push(em);
+        if (autoMatchEmail(em)) matched++;
+      }
+      saveStore();
+      toast(`已匯入 ${files.length} 個檔案，產生 ${matched} 筆比對建議`, 'success');
+      e.target.value = '';
+      render();
+    });
+
+    document.getElementById('btn-demo-emails').addEventListener('click', () => {
+      const demos = [
+        ['富胖達股份有限公司 電子發票開立通知', 'invoice@foodpanda.tw', '發票號碼：AB-88123456\n開立日期：115/12/01\n總計：NT$ 155 元\n特約商店：富胖達 foodpanda\n信用卡末四碼：4321'],
+        ['國泰世華銀行 信用卡即時消費通知', 'service@cathaybk.com.tw', '親愛的卡友，您於 2026/12/01 在 蝦皮購物 消費金額 NT$ 395 元，信用卡末四碼 8899。'],
+        ['玉山銀行 消費授權通知', 'alert@esunbank.com.tw', '2026/11/24 特約商店：星裕國際 ISPO 刷卡金額 NT$ 3,248 元，卡號末四碼：1024']
+      ];
+      let cnt = 0;
+      demos.forEach(([s, f, c]) => {
+        const em = parseEmailText(s, f, c);
+        store.emails.push(em);
+        if (autoMatchEmail(em)) cnt++;
+      });
+      saveStore();
+      toast(`已載入 3 封範例憑證，自動比對出 ${cnt} 筆建議`, 'success');
+      render();
+    });
+
+    document.getElementById('btn-exempt-cash').addEventListener('click', () => {
+      let added = 0;
+      EXPENSES.forEach(e => {
+        if (e.p === '現金' && !store.exemptIds.includes(e.id)) { store.exemptIds.push(e.id); added++; }
+      });
+      saveStore();
+      toast(`已將 ${added} 筆現金支出標記為免核對`, 'success');
+      render();
+    });
+
+    // Sync modal
+    const syncModal = document.getElementById('sync-modal');
+    document.getElementById('btn-sync-modal').addEventListener('click', () => {
+      document.getElementById('sync-url-input').value = localStorage.getItem(SYNC_URL_KEY) || '';
+      syncModal.classList.remove('hidden');
+    });
+    document.getElementById('btn-close-sync').addEventListener('click', () => syncModal.classList.add('hidden'));
+    document.getElementById('btn-clear-sync').addEventListener('click', () => {
+      localStorage.removeItem(SYNC_URL_KEY);
+      document.getElementById('sync-url-input').value = '';
+      syncModal.classList.add('hidden');
+      toast('已清除自動同步連結');
+      render();
+    });
+    document.getElementById('btn-save-sync').addEventListener('click', async () => {
+      const url = document.getElementById('sync-url-input').value.trim();
+      if (!url) return toast('請輸入有效的試算表 CSV 連結', 'error');
+      localStorage.setItem(SYNC_URL_KEY, url);
+      syncModal.classList.add('hidden');
+      render();
+      await syncFromUrl(false);
+    });
+    document.getElementById('btn-sync-now').addEventListener('click', () => syncFromUrl(false));
+
+    // Initial render + 30s auto-polling if sync URL is configured
+    render();
+    if (localStorage.getItem(SYNC_URL_KEY)) {
+      syncFromUrl(true);
+    }
+    setInterval(() => {
+      if (localStorage.getItem(SYNC_URL_KEY)) syncFromUrl(true);
+    }, 30000);
+  </script>
+</body>
+</html>
