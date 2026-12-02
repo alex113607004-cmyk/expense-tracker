@@ -5,6 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>記帳分析與憑證核對系統</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    dialog:modal {
+      overscroll-behavior: contain;
+    }
+    dialog::backdrop {
+      background: rgb(15 23 42 / 0.5);
+      overflow: hidden;
+      overscroll-behavior: contain;
+    }
+  </style>
 </head>
 <body class="bg-slate-50 text-slate-900 antialiased m-0 p-0">
   <div class="min-h-screen flex flex-col">
@@ -17,7 +27,7 @@
           </div>
           <div>
             <h1 class="text-sm sm:text-base font-bold leading-tight text-slate-900">記帳分析與憑證核對系統</h1>
-            <p class="text-xs text-slate-500">記帳表單 (回覆) · 表單回覆 1 · <span id="hdr-count">82</span> 筆紀錄 <span id="hdr-sync-time" class="ml-1"></span></p>
+            <p class="text-xs text-slate-500">記帳表單 (回覆) · 表單回覆 1 · <span id="hdr-count">83</span> 筆紀錄 <span id="hdr-sync-time" class="ml-1"></span></p>
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-2">
@@ -25,6 +35,9 @@
             <button id="tab-dashboard" type="button" class="rounded-lg px-3 py-1.5 text-xs sm:text-sm font-medium transition">支出儀表板</button>
             <button id="tab-reconcile" type="button" class="rounded-lg px-3 py-1.5 text-xs sm:text-sm font-medium transition">憑證核對中心</button>
           </nav>
+          <button id="btn-gmail-sync-hdr" type="button" class="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700">
+            Gmail 自動核對
+          </button>
           <button id="btn-sync-modal" type="button" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
             自動同步設定
           </button>
@@ -165,12 +178,45 @@
       <div id="view-reconcile" class="hidden space-y-5">
         <section class="grid grid-cols-2 sm:grid-cols-5 gap-3" id="recon-kpis"></section>
 
+        <!-- Gmail Auto-Search & Reconciliation Banner -->
+        <section class="rounded-2xl border border-blue-200 bg-gradient-to-r from-blue-50 via-white to-indigo-50 p-5 shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2">
+                <h2 class="text-sm font-bold text-slate-900">Gmail 支付明細自動搜尋與核對</h2>
+                <span id="gmail-mode-badge" class="rounded-full border border-blue-200 bg-blue-100 px-2.5 py-0.5 text-[11px] font-semibold text-blue-800">已載入最新核對快照</span>
+              </div>
+              <p id="gmail-sync-meta" class="text-xs text-slate-600">自動解析國泰世華銀行消費彙整通知（含多筆交易與同日拆單加總）、ISPO+／麥當勞／蝦皮／OpenAI 電子發票與數位收據，並偵測 Gmail 有紀錄但試算表漏記項目。</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btn-gmail-sync" type="button" class="rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 shadow-sm">
+                從 Gmail 同步並核對
+              </button>
+              <button id="btn-open-gmail-setup" type="button" class="rounded-lg border border-blue-300 bg-white px-3 py-2 text-xs font-medium text-blue-700 hover:bg-blue-50">
+                設定即時 Gmail 連結
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Unmatched Gmail Records (Potential Missing Expenses) -->
+        <section id="unmatched-gmail-section" class="hidden rounded-2xl border border-amber-200 bg-amber-50/60 p-5 shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-amber-900">Gmail 疑似漏記項目（信箱有付款紀錄，但試算表未登錄）</h3>
+              <p class="text-xs text-amber-800/80">以下為 Gmail 中偵測到但尚未與試算表配對的消費紀錄，請確認是否需要補登至記帳表單</p>
+            </div>
+            <span id="unmatched-gmail-count" class="rounded-full bg-amber-200/80 px-2.5 py-0.5 text-xs font-bold text-amber-900">0 筆</span>
+          </div>
+          <div id="unmatched-gmail-list" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+        </section>
+
         <!-- Paste / Upload Receipt Box -->
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 class="text-sm font-semibold text-slate-900">匯入 Email 收據／電子發票／銀行支付通知</h2>
-              <p class="text-xs text-slate-500">支援貼上文字或上傳 .eml / .txt / .html / .json，自動解析台灣電子發票、民國年日期、銀行末四碼並與試算表加權比對</p>
+              <h2 class="text-sm font-semibold text-slate-900">手動匯入 Email 收據／電子發票／銀行支付通知</h2>
+              <p class="text-xs text-slate-500">支援貼上文字或上傳 .eml / .txt / .html / .json，自動解析國泰多筆消費彙整、台灣電子發票、民國年日期、銀行末四碼與同日拆單加總</p>
             </div>
             <div class="flex flex-wrap gap-2">
               <button id="btn-demo-emails" type="button" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">載入範例憑證測試</button>
@@ -182,10 +228,10 @@
             </div>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-            <input id="em-subject" type="text" placeholder="信件主旨（選填，例：富胖達電子發票開立通知）" class="rounded-lg border border-slate-300 bg-white px-3 py-2" />
-            <input id="em-sender" type="text" placeholder="寄件者（選填，例：invoice@foodpanda.tw）" class="rounded-lg border border-slate-300 bg-white px-3 py-2" />
+            <input id="em-subject" type="text" placeholder="信件主旨（選填，例：國泰世華銀行消費彙整通知）" class="rounded-lg border border-slate-300 bg-white px-3 py-2" />
+            <input id="em-sender" type="text" placeholder="寄件者（選填，例：service@pxbillrc01.cathaybk.com.tw）" class="rounded-lg border border-slate-300 bg-white px-3 py-2" />
           </div>
-          <textarea id="em-content" rows="4" placeholder="貼上電子發票、數位收據或銀行消費通知內容（例：發票號碼 AB-12345678、開立日期 115/12/01、金額 NT$ 155 元、特約商店：熊貓外送）..." class="w-full rounded-lg border border-slate-300 bg-white p-3 text-xs font-mono"></textarea>
+          <textarea id="em-content" rows="4" placeholder="貼上國泰消費彙整通知、電子發票或數位收據內容（支援單封信內含多筆刷卡紀錄）..." class="w-full rounded-lg border border-slate-300 bg-white p-3 text-xs font-mono"></textarea>
           <div class="flex justify-end">
             <button id="btn-parse-save" type="button" class="rounded-lg bg-blue-600 text-white px-4 py-2 text-xs font-medium hover:bg-blue-700">解析並自動比對</button>
           </div>
@@ -193,45 +239,71 @@
 
         <!-- Pairs List -->
         <section class="space-y-3">
-          <h3 class="text-sm font-semibold text-slate-900">比對結果（自動建議／金額異常／已核對）</h3>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-semibold text-slate-900">比對結果（自動建議／金額異常／已核對）</h3>
+            <span id="recon-pairs-meta" class="text-xs text-slate-500"></span>
+          </div>
           <div id="recon-pairs" class="space-y-3"></div>
         </section>
       </div>
     </main>
   </div>
 
-  <!-- Auto Sync Modal -->
-  <div id="sync-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-    <div class="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl space-y-4 text-xs">
-      <div class="flex items-center justify-between">
-        <h3 class="text-base font-bold text-slate-900">Google 試算表即時自動同步設定</h3>
-        <button id="btn-close-sync" type="button" class="text-slate-400 hover:text-slate-700 text-lg leading-none">×</button>
+  <!-- Auto Sync & Gmail Bridge Native Modal Dialog -->
+  <dialog id="sync-modal" closedby="any" aria-labelledby="sync-modal-title" class="w-full max-w-xl rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 text-xs">
+    <div class="space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <h1 id="sync-modal-title" class="text-base font-bold text-slate-900">自動同步與 Gmail 即時核對設定</h1>
+        <form method="dialog">
+          <button type="submit" aria-label="關閉設定視窗" class="rounded-lg px-2 py-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 text-lg leading-none">×</button>
+        </form>
       </div>
-      <p class="text-slate-600 leading-relaxed">
-        貼上您的 Google 試算表「<strong>發佈到網路 → 表單回覆 1 → CSV</strong>」連結，網站就會每 <strong>30 秒</strong>自動檢查並拉取最新的一筆記帳紀錄，無需手動重新部署！
-      </p>
-      <div class="space-y-2">
-        <label class="block font-medium text-slate-700">試算表 CSV 連結（或 Apps Script JSON 連結）</label>
-        <input id="sync-url-input" type="url" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?gid=1433846586&single=true&output=csv" class="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs" />
+
+      <!-- Gmail + Sheet Apps Script URL -->
+      <div class="space-y-2 rounded-xl border border-blue-200 bg-blue-50/50 p-3.5">
+        <label for="gmail-bridge-input" class="block font-semibold text-blue-900">1. Gmail 自動核對 + 試算表即時連結（Google Apps Script Web App）</label>
+        <p class="text-slate-600 leading-relaxed">
+          部署免費的 Google Apps Script 後貼上網址，點「從 Gmail 同步並核對」即可即時抓取您信箱中的國泰刷卡通知與電子發票，連同最新試算表一起自動比對（完全免費、不需後端伺服器）。
+        </p>
+        <input id="gmail-bridge-input" type="url" autofocus placeholder="https://script.google.com/macros/s/.../exec" class="w-full rounded-lg border border-blue-300 bg-white px-3 py-2 font-mono text-xs" />
+        <details class="rounded-lg border border-blue-200/80 bg-white p-2.5 text-slate-600">
+          <summary class="cursor-pointer font-semibold text-blue-800 select-none">查看 3 步驟部署教學與程式碼</summary>
+          <div class="mt-2 space-y-1.5 leading-relaxed">
+            <p>1. 開啟 Google 試算表《記帳表單 (回覆)》→ 上方選單「擴充功能」→「Apps Script」。</p>
+            <p>2. 貼上儲存庫中的 <code>scripts/apps-script-gmail-sync.gs</code> 程式碼並儲存。</p>
+            <p>3. 點右上角「部署」→「新增部署作業」→ 類型選「網頁應用程式」（執行身分：我、存取權限：所有人），複製 Web App 網址貼回上方即可！</p>
+            <div class="pt-1 flex flex-wrap gap-2">
+              <a href="https://github.com/alex113607004-cmyk/expense-tracker/blob/main/scripts/apps-script-gmail-sync.gs" target="_blank" rel="noopener noreferrer" class="inline-flex items-center rounded-lg border border-blue-300 bg-blue-50 px-2.5 py-1 font-medium text-blue-700 hover:bg-blue-100">前往 GitHub 查看 Apps Script 程式碼 ↗</a>
+            </div>
+          </div>
+        </details>
       </div>
-      <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 text-slate-600 space-y-1">
-        <p class="font-semibold text-slate-800">取得連結 3 步驟：</p>
-        <p>1. 開啟 Google 試算表《記帳表單 (回覆)》→ 點擊上方「檔案」→「共用」→「發佈到網路」。</p>
-        <p>2. 選擇工作表 <code>表單回覆 1</code>，格式選 <code>逗號分隔值 (.csv)</code> 後按「發佈」。</p>
-        <p>3. 複製連結貼到上方並按「儲存並立即同步」。</p>
+
+      <!-- Published CSV URL -->
+      <div class="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+        <label for="sync-url-input" class="block font-semibold text-slate-800">2. 試算表 CSV 自動同步連結（選填，每 30 秒自動更新）</label>
+        <input id="sync-url-input" type="url" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?gid=1433846586&single=true&output=csv" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-xs" />
+        <p class="text-slate-500">試算表「檔案 → 共用 → 發佈到網路 → 表單回覆 1 → CSV」產生的公開連結。</p>
       </div>
-      <div class="flex justify-end gap-2 pt-1">
-        <button id="btn-clear-sync" type="button" class="rounded-lg border border-slate-300 px-3 py-2 text-slate-600 hover:bg-slate-50">清除連結</button>
-        <button id="btn-save-sync" type="button" class="rounded-lg bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700">儲存並立即同步</button>
+
+      <div class="flex flex-wrap justify-between items-center gap-2 pt-1">
+        <button id="btn-clear-sync" type="button" class="rounded-lg border border-slate-300 px-3 py-2 text-slate-600 hover:bg-slate-50">清除所有連結</button>
+        <div class="flex gap-2">
+          <form method="dialog">
+            <button type="submit" class="rounded-lg border border-slate-300 px-3 py-2 text-slate-700 hover:bg-slate-50">取消</button>
+          </form>
+          <button id="btn-save-sync" type="button" class="rounded-lg bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700">儲存並立即同步</button>
+        </div>
       </div>
     </div>
-  </div>
+  </dialog>
 
   <!-- Toast -->
   <div id="toast-box" class="fixed bottom-4 right-4 z-50 space-y-2"></div>
 
   <script>
     let EXPENSES = [
+      {"id":83,"d":"2026-12-02","c":"飲食","i":"蒜泥白肉*2","a":200,"p":"現金","n":"竹香"},
       {"id":82,"d":"2026-12-01","c":"飲食","i":"鹽水雞","a":155,"p":"信用卡","n":"熊貓"},
       {"id":80,"d":"2026-12-01","c":"購物","i":"排球1顆","a":395,"p":"信用卡","n":"蝦皮"},
       {"id":81,"d":"2026-11-30","c":"生活用品","i":"掛號費","a":310,"p":"現金","n":"聯心診所"},
@@ -276,7 +348,7 @@
       {"id":41,"d":"2026-11-06","c":"飲食","i":"自助餐+綠茶","a":112,"p":"信用卡","n":"松果"},
       {"id":40,"d":"2026-11-06","c":"生活用品","i":"Charge plus","a":690,"p":"金融卡","n":"Openai"},
       {"id":39,"d":"2026-11-05","c":"購物","i":"充氣筒","a":49,"p":"信用卡","n":"迪卡儂"},
-      {"id":38,"d":"2026-11-05","c":"飲食","i":"宇威自助餐","a":105,"p":"現金","n":"宇威"},
+      {"id":38,"d":"2026-11-05","c":"飲食","i":"宇威自助餐","a":105,"p":"信用卡","n":"宇威"},
       {"id":37,"d":"2026-11-05","c":"飲食","i":"椒麻雞+咖喱蛋包飯","a":280,"p":"現金","n":"時間"},
       {"id":36,"d":"2026-11-05","c":"購物","i":"機車綁神+除濕袋+蝦皮會員","a":103,"p":"信用卡","n":"蝦皮"},
       {"id":35,"d":"2026-11-04","c":"飲食","i":"控肉飯","a":100,"p":"現金","n":"竹香"},
@@ -299,21 +371,21 @@
       {"id":18,"d":"2026-10-29","c":"飲食","i":"燒肉燒鴨","a":100,"p":"現金","n":"燒臘"},
       {"id":17,"d":"2026-10-29","c":"飲食","i":"福勝亭*2","a":419,"p":"信用卡","n":"熊貓"},
       {"id":16,"d":"2026-10-28","c":"生活用品","i":"烘衣服","a":20,"p":"現金","n":""},
-      {"id":15,"d":"2026-10-28","c":"飲食","i":"麥當勞漢堡套餐*2","a":367,"p":"現金","n":"麥當勞"},
+      {"id":15,"d":"2026-10-28","c":"飲食","i":"麥當勞漢堡套餐*2","a":367,"p":"信用卡","n":"麥當勞"},
       {"id":14,"d":"2026-10-28","c":"飲食","i":"雞肉絲 蒜泥白肉","a":195,"p":"現金","n":"竹香"},
       {"id":13,"d":"2026-10-28","c":"飲食","i":"飯糰+影印","a":34,"p":"現金","n":"7-11"},
       {"id":12,"d":"2026-10-27","c":"飲食","i":"三杯雞","a":95,"p":"現金","n":"竹香"},
-      {"id":11,"d":"2026-10-27","c":"飲食","i":"沙朗牛排","a":218,"p":"信用卡","n":"熊貓"},
+      {"id":11,"d":"2026-10-26","c":"飲食","i":"沙朗牛排","a":217,"p":"信用卡","n":"熊貓"},
       {"id":10,"d":"2026-10-22","c":"生活用品","i":"洗衣服","a":30,"p":"現金","n":""},
       {"id":9,"d":"2026-10-22","c":"飲食","i":"三杯雞便當","a":95,"p":"現金","n":"竹香"},
       {"id":8,"d":"2026-10-22","c":"生活用品","i":"小衛生紙+濕紙巾","a":111,"p":"信用卡","n":"蝦皮"},
       {"id":7,"d":"2026-10-21","c":"生活用品","i":"Apple Pencil筆尖*2","a":114,"p":"信用卡","n":"蝦皮"},
       {"id":5,"d":"2026-10-21","c":"飲食","i":"竹香","a":100,"p":"現金","n":""},
       {"id":6,"d":"2026-10-20","c":"飲食","i":"鮪魚玉米壓磚+墨西哥辣牛肉吧","a":203,"p":"現金","n":"熊貓"},
-      {"id":1,"d":"2026-10-20","c":"購物","i":"5包火辣雞","a":186,"p":"未填寫","n":"蝦皮"},
+      {"id":1,"d":"2026-10-20","c":"購物","i":"5包火辣雞","a":186,"p":"信用卡","n":"蝦皮"},
       {"id":4,"d":"2026-10-19","c":"飲食","i":"南蠻雞腿+蔥鹽里肌豬排","a":420,"p":"現金","n":"阿米零"},
       {"id":3,"d":"2026-10-19","c":"飲食","i":"豆漿*2+horoyoi *3","a":175,"p":"信用卡","n":"7-11"},
-      {"id":2,"d":"2026-10-18","c":"購物","i":"Levi牛仔褲","a":1280,"p":"信用卡","n":"蝦皮"}
+      {"id":2,"d":"2026-10-18","c":"購物","i":"Levi牛仔褲","a":1281,"p":"信用卡","n":"蝦皮"}
     ];
 
     const ALIASES = {
@@ -341,14 +413,41 @@
     };
     const DOC_LABELS = { e_invoice:'電子發票', receipt:'數位收據', bank_notification:'銀行通知', unknown:'其他憑證' };
 
-    const STORE_KEY = 'tw_expense_recon_gh_v1';
+    const STORE_KEY = 'tw_expense_recon_gh_v2';
     const SYNC_URL_KEY = 'tw_expense_sync_url_v1';
-    let store = { emails: [], links: [], exemptIds: [] };
+    const GMAIL_BRIDGE_KEY = 'tw_expense_gmail_bridge_v1';
+    let store = { emails: [], links: [], exemptIds: [], snapshotUpdatedAt: '' };
     try {
       const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
       if (saved && Array.isArray(saved.emails)) store = saved;
     } catch {}
     const saveStore = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch {} };
+
+    const escapeHtml = (str) => String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
+    function extractPlainTextFromHtml(raw) {
+      if (!raw || !/<[a-z][\s\S]*>/i.test(raw)) return String(raw || '');
+      try {
+        const cleaned = String(raw)
+          .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '')
+          .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '')
+          .replace(/<(br|tr|p|div|li|\/tr|\/p|\/div|\/li)\b[^>]*>/gi, '\n');
+        // Use native Document.parseHTML() when available to strip unsafe HTML before reading text
+        if ('parseHTML' in Document) {
+          const doc = Document.parseHTML(cleaned);
+          return (doc.body && doc.body.textContent) || '';
+        }
+        const doc = new DOMParser().parseFromString(cleaned, 'text/html');
+        return (doc.body && doc.body.textContent) || '';
+      } catch {
+        return String(raw).replace(/<[^>]+>/g, ' ');
+      }
+    }
 
     const state = {
       tab: 'dashboard',
@@ -483,13 +582,60 @@
       return '';
     }
 
-    function parseEmailText(subject, sender, content) {
-      const full = `${subject}\n${sender}\n${content}`;
+    function parseEmailRecords(subject, sender, content) {
+      const plain = extractPlainTextFromHtml(content);
+      const full = `${subject}\n${sender}\n${plain}`;
+
+      // Multi-transaction Cathay United Bank summary email parser
+      if (/消費彙整通知|國泰世華銀行/.test(full) && /\d{4}\/\d{2}\/\d{2}/.test(plain)) {
+        const lines = plain.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+        let cardLast4 = null;
+        const records = [];
+        for (let i = 0; i < lines.length; i++) {
+          const cm = lines[i].match(/卡號後4碼：\s*(\d{4})/);
+          if (cm) cardLast4 = cm[1];
+          if (/^\d{4}\/\d{2}\/\d{2}$/.test(lines[i]) && i + 1 < lines.length && /^\d{2}:\d{2}$/.test(lines[i + 1])) {
+            const txDate = lines[i].replace(/\//g, '-');
+            const txTime = lines[i + 1];
+            let amount = null, merchantRaw = '國泰刷卡消費', categoryHint = '';
+            for (let j = i + 2; j < Math.min(i + 12, lines.length); j++) {
+              const am = lines[j].match(/^(?:NT\$|[A-Z]{3}\$?)\s*([\d,]+(?:\.\d{1,2})?)/);
+              if (am) {
+                amount = parseFloat(am[1].replace(/,/g, ''));
+                merchantRaw = lines[j + 1] || merchantRaw;
+                categoryHint = lines[j + 2] || '';
+                break;
+              }
+            }
+            if (amount !== null) {
+              records.push({
+                id: `manual_cathay_${Date.now()}_${i}`,
+                source: 'manual',
+                subject: subject || '國泰世華銀行消費彙整通知',
+                sender: sender || '國泰世華銀行',
+                docType: 'bank_notification',
+                txDate,
+                txTime,
+                amount,
+                merchantRaw,
+                categoryHint,
+                merchantNorm: canonicalMerchant(`${merchantRaw} ${categoryHint}`),
+                invoiceNumber: null,
+                bankName: '國泰世華',
+                cardLast4: cardLast4 || '4327',
+                paymentHint: '信用卡'
+              });
+            }
+          }
+        }
+        if (records.length > 0) return records;
+      }
+
       const invM = full.match(/\b([A-Z]{2})[-\s]?(\d{8})\b/);
       const invoiceNumber = invM ? `${invM[1]}-${invM[2]}` : null;
       const bankList = ['國泰世華','中國信託','玉山銀行','台新銀行','台北富邦','富邦銀行','永豐銀行','第一銀行','華南銀行','兆豐銀行','星展銀行'];
       const bankName = bankList.find(b => full.includes(b)) || null;
-      const cardM = full.match(/(?:末四碼|後四碼|卡號[*xX•\-]+)\s*[:：]?\s*(\d{4})/);
+      const cardM = full.match(/(?:末四碼|後四碼|卡號後4碼|卡號[*xX•\-]+)\s*[:：]?\s*(\d{4})/);
       const cardLast4 = cardM ? cardM[1] : null;
       let docType = 'unknown';
       if (invoiceNumber || /電子發票|統一發票|開立通知/.test(full)) docType = 'e_invoice';
@@ -505,7 +651,7 @@
       }
 
       let amount = null;
-      const amtM = full.match(/(?:消費金額|交易金額|刷卡金額|發票金額|實付金額|總金額|總計|合計|金額|NT\$|NTD|TWD)\s*[:：]?\s*(?:NT\$|\$)?\s*([\d,]+(?:\.\d{1,2})?)/i)
+      const amtM = full.match(/(?:消費金額|交易金額|刷卡金額|發票金額|實付金額|總金額|總計|合計|金額|You have paid|NT\$|NTD|TWD)\s*[:：]?\s*(?:NT\$|TWD|\$)?\s*([\d,]+(?:\.\d{1,2})?)/i)
         || full.match(/([\d,]+(?:\.\d{1,2})?)\s*元/);
       if (amtM) amount = parseFloat(amtM[1].replace(/,/g, ''));
 
@@ -514,38 +660,205 @@
       const merchantRaw = merchM ? merchM[1].trim() : (merchantNorm || subject || sender || '未知商家');
       const paymentHint = /金融卡|debit/i.test(full) ? '金融卡' : ((/信用卡|刷卡|visa|mastercard/i.test(full) || cardLast4 || bankName) ? '信用卡' : null);
 
-      return { id: Date.now() + Math.floor(Math.random()*1000), subject, sender, content, docType, txDate, amount, merchantRaw, merchantNorm, invoiceNumber, bankName, cardLast4, paymentHint };
+      return [{ id: `em_${Date.now()}_${Math.floor(Math.random()*1000)}`, source: 'manual', subject, sender, docType, txDate, txTime: '', amount, merchantRaw, merchantNorm, invoiceNumber, bankName, cardLast4, paymentHint }];
+    }
+
+    function reconcileAllEmails(autoConfirmExact = false) {
+      const keptManual = store.links.filter(l => l.manualOverride);
+      const usedExpIds = new Set(keptManual.map(l => l.expenseId));
+      const usedEmailIds = new Set();
+      keptManual.forEach(l => (l.emailIds || [l.emailId]).forEach(id => usedEmailIds.add(id)));
+
+      const newLinks = [...keptManual];
+
+      // Pass 1: 1-to-1 exact amount + date (<= 1 day)
+      for (const em of store.emails) {
+        if (usedEmailIds.has(em.id) || em.amount == null) continue;
+        let best = null;
+        for (const exp of EXPENSES) {
+          if (usedExpIds.has(exp.id) || store.exemptIds.includes(exp.id)) continue;
+          const diff = Math.abs(em.amount - exp.a);
+          if (diff >= 0.01) continue;
+          let dateScore = 0;
+          if (em.txDate) {
+            const days = Math.abs((new Date(em.txDate) - new Date(exp.d)) / 86400000);
+            if (days === 0) dateScore = 25;
+            else if (days <= 1) dateScore = 20;
+            else continue;
+          }
+          const expCanon = canonicalMerchant(`${exp.i} ${exp.n}`);
+          const emCanon = em.merchantNorm || canonicalMerchant(`${em.merchantRaw} ${em.subject || ''}`);
+          let merchScore = 0;
+          if (expCanon && emCanon && expCanon === emCanon) merchScore = 20;
+          else if (em.merchantRaw && `${exp.i} ${exp.n}`.toLowerCase().includes(em.merchantRaw.toLowerCase())) merchScore = 15;
+          else if (em.merchantRaw === '全支付' && expCanon === 'foodpanda') merchScore = 15;
+          const payMatch = em.paymentHint && exp.p === em.paymentHint;
+          const payScore = payMatch ? 10 : 0;
+          const score = 45 + dateScore + merchScore + payScore;
+          const isPayMismatch = Boolean(em.paymentHint && exp.p && exp.p !== em.paymentHint && exp.p === '現金');
+          if (!best || score > best.score) {
+            best = {
+              id: `lk_${exp.id}_${em.id}`,
+              expenseId: exp.id,
+              emailId: em.id,
+              emailIds: [em.id],
+              status: isPayMismatch ? 'discrepancy' : ((autoConfirmExact && dateScore >= 20) ? 'matched' : 'suggested'),
+              score,
+              breakdown: { amtScore: 45, dateScore, merchScore, payScore },
+              discReason: isPayMismatch ? `支付方式不符：表單記「${exp.p}」，但 Gmail 顯示「${em.paymentHint}」` : ''
+            };
+          }
+        }
+        if (best) {
+          usedExpIds.add(best.expenseId);
+          usedEmailIds.add(em.id);
+          newLinks.push(best);
+        }
+      }
+
+      // Pass 2: 2-to-1 same-day split-order matching (e.g., Shopee 533 + 578 = 1111, 44 + 59 = 103)
+      const unmatchedByDate = new Map();
+      for (const em of store.emails) {
+        if (usedEmailIds.has(em.id) || em.amount == null || !em.txDate) continue;
+        if (!unmatchedByDate.has(em.txDate)) unmatchedByDate.set(em.txDate, []);
+        unmatchedByDate.get(em.txDate).push(em);
+      }
+      for (const exp of EXPENSES) {
+        if (usedExpIds.has(exp.id) || store.exemptIds.includes(exp.id)) continue;
+        const pool = (unmatchedByDate.get(exp.d) || []).filter(m => !usedEmailIds.has(m.id));
+        if (pool.length < 2) continue;
+        let foundPair = null;
+        for (let i = 0; i < pool.length && !foundPair; i++) {
+          for (let j = i + 1; j < pool.length; j++) {
+            if (Math.abs((pool[i].amount + pool[j].amount) - exp.a) < 0.01) {
+              foundPair = [pool[i], pool[j]];
+              break;
+            }
+          }
+        }
+        if (foundPair) {
+          usedExpIds.add(exp.id);
+          usedEmailIds.add(foundPair[0].id);
+          usedEmailIds.add(foundPair[1].id);
+          newLinks.push({
+            id: `lk_split_${exp.id}_${foundPair[0].id}_${foundPair[1].id}`,
+            expenseId: exp.id,
+            emailId: foundPair[0].id,
+            emailIds: [foundPair[0].id, foundPair[1].id],
+            status: autoConfirmExact ? 'matched' : 'suggested',
+            score: 95,
+            breakdown: { amtScore: 45, dateScore: 25, merchScore: 15, payScore: 10 },
+            splitNote: `同日拆單加總吻合：${fmtTWD(foundPair[0].amount)} + ${fmtTWD(foundPair[1].amount)} = ${fmtTWD(exp.a)}`,
+            discReason: ''
+          });
+        }
+      }
+
+      // Pass 3: Fuzzy discrepancy match (within ±3 days and ±5% or ±50 TWD)
+      for (const em of store.emails) {
+        if (usedEmailIds.has(em.id) || em.amount == null) continue;
+        let best = null;
+        for (const exp of EXPENSES) {
+          if (usedExpIds.has(exp.id) || store.exemptIds.includes(exp.id)) continue;
+          const diff = Math.abs(em.amount - exp.a);
+          if (diff > Math.max(50, exp.a * 0.05)) continue;
+          let dateScore = 0;
+          if (em.txDate) {
+            const days = Math.abs((new Date(em.txDate) - new Date(exp.d)) / 86400000);
+            if (days <= 3) dateScore = Math.round(25 * (1 - days / 4));
+            else continue;
+          }
+          const expCanon = canonicalMerchant(`${exp.i} ${exp.n}`);
+          const emCanon = em.merchantNorm || canonicalMerchant(`${em.merchantRaw} ${em.subject || ''}`);
+          let merchScore = (expCanon && emCanon && expCanon === emCanon) ? 20 : 0;
+          if (!merchScore && em.merchantRaw === '全支付' && expCanon === 'foodpanda') merchScore = 15;
+          const payScore = (em.paymentHint && exp.p === em.paymentHint) ? 10 : 0;
+          const score = 25 + dateScore + merchScore + payScore;
+          if (score >= 55 && (!best || score > best.score)) {
+            best = {
+              id: `lk_disc_${exp.id}_${em.id}`,
+              expenseId: exp.id,
+              emailId: em.id,
+              emailIds: [em.id],
+              status: 'discrepancy',
+              score,
+              breakdown: { amtScore: 25, dateScore, merchScore, payScore },
+              discReason: `金額差異 NT$${em.amount - exp.a > 0 ? '+' : ''}${em.amount - exp.a}`
+            };
+          }
+        }
+        if (best) {
+          usedExpIds.add(best.expenseId);
+          usedEmailIds.add(em.id);
+          newLinks.push(best);
+        }
+      }
+
+      store.links = newLinks;
+      return newLinks;
     }
 
     function autoMatchEmail(em) {
-      let best = null;
-      for (const exp of EXPENSES) {
-        if (store.exemptIds.includes(exp.id)) continue;
-        let amtScore = 0, dateScore = 0, merchScore = 0, payScore = 0, isDisc = false, discReason = '';
-        if (em.amount != null) {
-          const diff = Math.abs(em.amount - exp.a);
-          if (diff < 0.01) amtScore = 45;
-          else if (diff <= Math.max(50, exp.a * 0.05)) { amtScore = 25; isDisc = true; discReason = `金額差異 NT$${em.amount - exp.a > 0 ? '+' : ''}${em.amount - exp.a}`; }
-        }
-        if (em.txDate) {
-          const days = Math.abs((new Date(em.txDate) - new Date(exp.d)) / 86400000);
-          if (days === 0) dateScore = 25;
-          else if (days <= 3) dateScore = Math.round(25 * (1 - days / 4));
-          else continue;
-        }
-        const expCanon = canonicalMerchant(`${exp.i} ${exp.n}`);
-        if (expCanon && em.merchantNorm && expCanon === em.merchantNorm) merchScore = 20;
-        else if (em.merchantRaw && (`${exp.i} ${exp.n}`).toLowerCase().includes(em.merchantRaw.toLowerCase())) merchScore = 15;
-        if (em.paymentHint && exp.p === em.paymentHint) payScore = 10;
+      reconcileAllEmails(false);
+      return store.links.find(l => (l.emailIds || [l.emailId]).includes(em.id)) || null;
+    }
 
-        const score = amtScore + dateScore + merchScore + payScore;
-        const status = isDisc ? (score >= 55 ? 'discrepancy' : null) : (score >= 65 ? 'suggested' : null);
-        if (status && (!best || score > best.score)) {
-          best = { id: Date.now() + Math.floor(Math.random()*10000), expenseId: exp.id, emailId: em.id, status, score, breakdown: { amtScore, dateScore, merchScore, payScore }, discReason };
+    async function applyGmailPayload(data, sourceLabel, silent = false) {
+      if (Array.isArray(data.expenses) && data.expenses.length > 0) {
+        EXPENSES = data.expenses;
+        document.getElementById('hdr-count').textContent = String(EXPENSES.length);
+      }
+      if (Array.isArray(data.gmailRecords) && data.gmailRecords.length > 0) {
+        const manualEmails = store.emails.filter(e => e.source === 'manual');
+        const incoming = data.gmailRecords.map(r => ({
+          ...r,
+          merchantNorm: r.merchantNorm || canonicalMerchant(`${r.merchantRaw || ''} ${r.subject || ''}`)
+        }));
+        store.emails = [...incoming, ...manualEmails];
+        store.snapshotUpdatedAt = data.updatedAt || new Date().toISOString();
+        reconcileAllEmails(true);
+        saveStore();
+      }
+      const badge = document.getElementById('gmail-mode-badge');
+      const meta = document.getElementById('gmail-sync-meta');
+      if (badge) badge.textContent = sourceLabel;
+      if (meta && data.updatedAt) {
+        const ts = new Date(data.updatedAt).toLocaleString('zh-TW', { hour12: false });
+        meta.textContent = `最後核對時間：${ts} · 共載入 ${store.emails.length} 筆 Gmail 支付憑證（含國泰刷卡彙整、同日拆單加總與電子發票）`;
+      }
+      if (!silent) toast(`已完成 Gmail 核對（共 ${store.emails.length} 筆憑證）`, 'success');
+      render();
+    }
+
+    async function syncFromGmailBridge(silent = false) {
+      const bridgeUrl = localStorage.getItem(GMAIL_BRIDGE_KEY);
+      if (bridgeUrl) {
+        try {
+          if (!silent) toast('正在從 Gmail 與試算表即時抓取支付明細...');
+          const res = await fetch(bridgeUrl + (bridgeUrl.includes('?') ? '&' : '?') + '_t=' + Date.now());
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          if (data.error) throw new Error(data.error);
+          await applyGmailPayload(data, '即時 Gmail 同步模式', silent);
+          const now = new Date().toLocaleTimeString('zh-TW', { hour12: false });
+          document.getElementById('hdr-sync-time').textContent = `· Gmail 已同步 ${now}`;
+          return true;
+        } catch (err) {
+          if (!silent) toast(`Gmail 即時同步失敗：${err.message}`, 'error');
+          return false;
         }
       }
-      if (best) store.links.push(best);
-      return best;
+      // Fallback: load verified reconciliation.json snapshot deployed with GitHub Pages
+      try {
+        const res = await fetch('./reconciliation.json?_t=' + Date.now());
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        await applyGmailPayload(data, '已載入最新 Gmail 核對快照', silent);
+        return true;
+      } catch (err) {
+        if (!silent) toast('無法載入核對快照，請在「自動同步設定」貼上 Apps Script 連結', 'error');
+        return false;
+      }
     }
 
     function applyPreset(key) {
@@ -689,45 +1002,89 @@
       </div>`).join('');
 
       const activeLinks = store.links.filter(l => l.status !== 'rejected');
+      const matchedEmailIds = new Set();
+      activeLinks.forEach(l => (l.emailIds || [l.emailId]).forEach(id => matchedEmailIds.add(id)));
+
+      // Render unmatched Gmail records (potential missing expenses)
+      const unmatchedGmail = store.emails.filter(m => !matchedEmailIds.has(m.id) && m.amount != null);
+      const unSec = document.getElementById('unmatched-gmail-section');
+      const unList = document.getElementById('unmatched-gmail-list');
+      const unCnt = document.getElementById('unmatched-gmail-count');
+      if (unSec && unList && unCnt) {
+        unSec.classList.toggle('hidden', unmatchedGmail.length === 0);
+        unCnt.textContent = `${unmatchedGmail.length} 筆`;
+        unList.innerHTML = unmatchedGmail.map(m => `
+          <div class="rounded-xl border border-amber-200 bg-white p-3.5 text-xs space-y-1 shadow-sm">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-slate-900">${escapeHtml(m.merchantRaw || m.subject || '未命名消費')}</span>
+              <span class="font-bold tabular-nums text-amber-800">${fmtTWD(m.amount)}</span>
+            </div>
+            <p class="text-slate-600">${escapeHtml(m.txDate || '—')}${m.txTime ? ' ' + escapeHtml(m.txTime) : ''} · ${escapeHtml(DOC_LABELS[m.docType] || '憑證')}${m.bankName ? ' · ' + escapeHtml(m.bankName) : ''}${m.cardLast4 ? ' (末四碼 ' + escapeHtml(m.cardLast4) + ')' : ''}${m.invoiceNumber ? ' · ' + escapeHtml(m.invoiceNumber) : ''}</p>
+            <p class="text-[11px] text-slate-400 truncate">${escapeHtml(m.subject || '')}</p>
+          </div>
+        `).join('');
+      }
+
+      const pairsMeta = document.getElementById('recon-pairs-meta');
+      if (pairsMeta) pairsMeta.textContent = `共 ${activeLinks.length} 筆配對紀錄`;
+
       const box = document.getElementById('recon-pairs');
       if (!activeLinks.length) {
         box.innerHTML = `<div class="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-xs text-slate-500">
-          尚未匯入任何憑證。請貼上電子發票／收據／銀行消費通知，或點擊「載入範例憑證測試」體驗自動核對流程。
+          尚未匯入任何憑證。請點擊上方「從 Gmail 同步並核對」、貼上電子發票／國泰刷卡通知，或點擊「載入範例憑證測試」。
         </div>`;
         return;
       }
-      box.innerHTML = activeLinks.map(l => {
+
+      // Sort: discrepancy -> suggested -> matched (newest date first within each group)
+      const rank = { discrepancy: 0, suggested: 1, matched: 2 };
+      const sortedLinks = [...activeLinks].sort((a, b) => {
+        const ra = rank[a.status] ?? 9, rb = rank[b.status] ?? 9;
+        if (ra !== rb) return ra - rb;
+        const ea = EXPENSES.find(e => e.id === a.expenseId);
+        const eb = EXPENSES.find(e => e.id === b.expenseId);
+        return String(eb?.d || '').localeCompare(String(ea?.d || ''));
+      });
+
+      box.innerHTML = sortedLinks.map(l => {
         const exp = EXPENSES.find(e => e.id === l.expenseId);
-        const em = store.emails.find(m => m.id === l.emailId);
-        if (!exp || !em) return '';
+        const emIds = l.emailIds || [l.emailId];
+        const ems = emIds.map(id => store.emails.find(m => m.id === id)).filter(Boolean);
+        if (!exp || !ems.length) return '';
         const stLabel = RECON_LABELS[l.status] || l.status;
+        const emHtml = ems.map(em => `
+          <div class="${ems.length > 1 ? 'pt-1.5 border-t border-blue-100 first:pt-0 first:border-t-0' : ''}">
+            <p class="text-sm font-bold text-slate-900">${escapeHtml(em.merchantRaw)} · ${fmtTWD(em.amount)}</p>
+            <p class="text-slate-600">${escapeHtml(em.txDate || '—')}${em.txTime ? ' ' + escapeHtml(em.txTime) : ''} ${em.invoiceNumber ? '· 發票 ' + escapeHtml(em.invoiceNumber) : ''} ${em.bankName ? '· ' + escapeHtml(em.bankName) : ''} ${em.cardLast4 ? '(末四碼 ' + escapeHtml(em.cardLast4) + ')' : ''}</p>
+          </div>
+        `).join('');
         return `<div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-3 text-xs">
           <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
             <div class="flex flex-wrap items-center gap-2">
-              <span class="rounded-full border px-2.5 py-0.5 font-semibold ${RECON_BADGE[l.status] || ''}">${stLabel}</span>
+              <span class="rounded-full border px-2.5 py-0.5 font-semibold ${RECON_BADGE[l.status] || ''}">${escapeHtml(stLabel)}</span>
               <span class="font-bold text-slate-800">匹配分數 ${l.score} / 100</span>
               <span class="text-slate-500">金額+${l.breakdown.amtScore} · 日期+${l.breakdown.dateScore} · 商家+${l.breakdown.merchScore} · 支付+${l.breakdown.payScore}</span>
             </div>
             <div class="flex gap-2">
               ${l.status !== 'matched' ? `
-                <button type="button" data-act="confirm" data-id="${l.id}" class="recon-act rounded-lg bg-emerald-600 text-white px-3 py-1 font-medium hover:bg-emerald-700">確認核對</button>
-                <button type="button" data-act="reject" data-id="${l.id}" class="recon-act rounded-lg border border-rose-200 bg-rose-50 text-rose-700 px-2.5 py-1 hover:bg-rose-100">拒絕</button>
+                <button type="button" data-act="confirm" data-id="${escapeHtml(l.id)}" class="recon-act rounded-lg bg-emerald-600 text-white px-3 py-1 font-medium hover:bg-emerald-700">確認核對</button>
+                <button type="button" data-act="reject" data-id="${escapeHtml(l.id)}" class="recon-act rounded-lg border border-rose-200 bg-rose-50 text-rose-700 px-2.5 py-1 hover:bg-rose-100">拒絕</button>
               ` : `
-                <button type="button" data-act="unpair" data-id="${l.id}" class="recon-act rounded-lg border border-slate-300 px-2.5 py-1 text-slate-600 hover:bg-slate-50">解除配對</button>
+                <button type="button" data-act="unpair" data-id="${escapeHtml(l.id)}" class="recon-act rounded-lg border border-slate-300 px-2.5 py-1 text-slate-600 hover:bg-slate-50">解除配對</button>
               `}
             </div>
           </div>
-          ${l.discReason ? `<div class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-rose-700 font-medium">${l.discReason}</div>` : ''}
+          ${l.splitNote ? `<div class="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-blue-800 font-medium">${escapeHtml(l.splitNote)}</div>` : ''}
+          ${l.discReason ? `<div class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-rose-700 font-medium">${escapeHtml(l.discReason)}</div>` : ''}
           <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-1">
               <p class="text-slate-400 font-semibold">試算表支出紀錄</p>
-              <p class="text-sm font-bold text-slate-900">${exp.i} · ${fmtTWD(exp.a)}</p>
-              <p class="text-slate-600">${exp.d} · ${exp.c} · ${exp.p} ${exp.n ? '· '+exp.n : ''}</p>
+              <p class="text-sm font-bold text-slate-900">${escapeHtml(exp.i)} · ${fmtTWD(exp.a)}</p>
+              <p class="text-slate-600">${escapeHtml(exp.d)} · ${escapeHtml(exp.c)} · ${escapeHtml(exp.p)} ${exp.n ? '· ' + escapeHtml(exp.n) : ''}</p>
             </div>
-            <div class="rounded-xl border border-blue-200/70 bg-blue-50/40 p-3 space-y-1">
-              <p class="text-blue-600 font-semibold">Email 憑證（${DOC_LABELS[em.docType]}）</p>
-              <p class="text-sm font-bold text-slate-900">${em.merchantRaw} · ${fmtTWD(em.amount)}</p>
-              <p class="text-slate-600">${em.txDate || '—'} ${em.invoiceNumber ? '· 發票 '+em.invoiceNumber : ''} ${em.bankName ? '· '+em.bankName : ''} ${em.cardLast4 ? '(末四碼 '+em.cardLast4+')' : ''}</p>
+            <div class="rounded-xl border border-blue-200/70 bg-blue-50/40 p-3 space-y-1.5">
+              <p class="text-blue-600 font-semibold">Email 憑證（${escapeHtml(DOC_LABELS[ems[0].docType] || '憑證')}${ems.length > 1 ? ' · ' + ems.length + ' 筆合併' : ''}）</p>
+              ${emHtml}
             </div>
           </div>
         </div>`;
@@ -735,18 +1092,18 @@
 
       box.querySelectorAll('.recon-act').forEach(btn => {
         btn.addEventListener('click', () => {
-          const id = Number(btn.getAttribute('data-id'));
+          const id = btn.getAttribute('data-id');
           const act = btn.getAttribute('data-act');
           if (act === 'confirm') {
-            const lk = store.links.find(x => x.id === id);
-            if (lk) lk.status = 'matched';
+            const lk = store.links.find(x => String(x.id) === id);
+            if (lk) { lk.status = 'matched'; lk.manualOverride = true; }
             toast('已確認核對', 'success');
           } else if (act === 'reject') {
-            const lk = store.links.find(x => x.id === id);
-            if (lk) lk.status = 'rejected';
+            const lk = store.links.find(x => String(x.id) === id);
+            if (lk) { lk.status = 'rejected'; lk.manualOverride = true; }
             toast('已拒絕建議');
           } else if (act === 'unpair') {
-            store.links = store.links.filter(x => x.id !== id);
+            store.links = store.links.filter(x => String(x.id) !== id);
             toast('已解除配對');
           }
           saveStore();
@@ -884,46 +1241,44 @@
     document.getElementById('btn-parse-save').addEventListener('click', () => {
       const content = document.getElementById('em-content').value.trim();
       if (!content) return toast('請先貼上信件內容', 'error');
-      const em = parseEmailText(document.getElementById('em-subject').value.trim(), document.getElementById('em-sender').value.trim(), content);
-      store.emails.push(em);
-      const match = autoMatchEmail(em);
+      const parsedList = parseEmailRecords(document.getElementById('em-subject').value.trim(), document.getElementById('em-sender').value.trim(), content);
+      parsedList.forEach(em => store.emails.push(em));
+      reconcileAllEmails(false);
       saveStore();
       document.getElementById('em-subject').value = '';
       document.getElementById('em-sender').value = '';
       document.getElementById('em-content').value = '';
-      toast(match ? `解析成功並產生比對建議（分數 ${match.score}）` : '已匯入憑證（目前無自動比對建議）', 'success');
+      toast(`已解析 ${parsedList.length} 筆憑證並重新執行自動比對`, 'success');
       render();
     });
 
     document.getElementById('file-upload').addEventListener('change', async (e) => {
       const files = Array.from(e.target.files || []);
-      let matched = 0;
+      let totalRecs = 0;
       for (const f of files) {
         const txt = await f.text();
-        const em = parseEmailText(f.name, '', txt);
-        store.emails.push(em);
-        if (autoMatchEmail(em)) matched++;
+        const parsedList = parseEmailRecords(f.name, '', txt);
+        parsedList.forEach(em => { store.emails.push(em); totalRecs++; });
       }
+      reconcileAllEmails(false);
       saveStore();
-      toast(`已匯入 ${files.length} 個檔案，產生 ${matched} 筆比對建議`, 'success');
+      toast(`已匯入 ${files.length} 個檔案（解析 ${totalRecs} 筆憑證）並自動比對`, 'success');
       e.target.value = '';
       render();
     });
 
     document.getElementById('btn-demo-emails').addEventListener('click', () => {
       const demos = [
-        ['富胖達股份有限公司 電子發票開立通知', 'invoice@foodpanda.tw', '發票號碼：AB-88123456\n開立日期：115/12/01\n總計：NT$ 155 元\n特約商店：富胖達 foodpanda\n信用卡末四碼：4321'],
-        ['國泰世華銀行 信用卡即時消費通知', 'service@cathaybk.com.tw', '親愛的卡友，您於 2026/12/01 在 蝦皮購物 消費金額 NT$ 395 元，信用卡末四碼 8899。'],
-        ['玉山銀行 消費授權通知', 'alert@esunbank.com.tw', '2026/11/24 特約商店：星裕國際 ISPO 刷卡金額 NT$ 3,248 元，卡號末四碼：1024']
+        ['富胖達股份有限公司 電子發票開立通知', 'invoice@foodpanda.tw', '發票號碼：AB-88123456\n開立日期：115/12/01\n總計：NT$ 155 元\n特約商店：富胖達 foodpanda\n信用卡末四碼：4327'],
+        ['國泰世華銀行 信用卡即時消費通知', 'service@cathaybk.com.tw', '親愛的卡友，您於 2026/12/01 在 蝦皮購物 消費金額 NT$ 395 元，信用卡末四碼 4327。'],
+        ['ISPO+官方旗艦店 電子發票開立通知', 'sys@ispo.com.tw', '2026/11/24 特約商店：星裕國際 ISPO 發票號碼：HK-29154609 刷卡金額 NT$ 3,248 元，卡號末四碼：4327']
       ];
-      let cnt = 0;
       demos.forEach(([s, f, c]) => {
-        const em = parseEmailText(s, f, c);
-        store.emails.push(em);
-        if (autoMatchEmail(em)) cnt++;
+        parseEmailRecords(s, f, c).forEach(em => store.emails.push(em));
       });
+      reconcileAllEmails(false);
       saveStore();
-      toast(`已載入 3 封範例憑證，自動比對出 ${cnt} 筆建議`, 'success');
+      toast('已載入 3 封範例憑證並完成自動比對', 'success');
       render();
     });
 
@@ -937,32 +1292,58 @@
       render();
     });
 
-    // Sync modal
+    // Native <dialog> sync & Gmail bridge modal
     const syncModal = document.getElementById('sync-modal');
-    document.getElementById('btn-sync-modal').addEventListener('click', () => {
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+      const outside = (e, dialog) => {
+        const r = dialog.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      let pressedOutside = false;
+      syncModal.addEventListener('pointerdown', (e) => { pressedOutside = outside(e, syncModal); });
+      syncModal.addEventListener('pointerup', (e) => { if (pressedOutside && outside(e, syncModal)) syncModal.close(); });
+    }
+    syncModal.addEventListener('close', () => { syncModal.returnValue = ''; });
+
+    function openSyncDialog() {
       document.getElementById('sync-url-input').value = localStorage.getItem(SYNC_URL_KEY) || '';
-      syncModal.classList.remove('hidden');
+      document.getElementById('gmail-bridge-input').value = localStorage.getItem(GMAIL_BRIDGE_KEY) || '';
+      syncModal.showModal();
+    }
+
+    document.getElementById('btn-sync-modal').addEventListener('click', openSyncDialog);
+    document.getElementById('btn-open-gmail-setup').addEventListener('click', openSyncDialog);
+    document.getElementById('btn-gmail-sync').addEventListener('click', () => syncFromGmailBridge(false));
+    document.getElementById('btn-gmail-sync-hdr').addEventListener('click', async () => {
+      state.tab = 'reconcile';
+      render();
+      await syncFromGmailBridge(false);
     });
-    document.getElementById('btn-close-sync').addEventListener('click', () => syncModal.classList.add('hidden'));
     document.getElementById('btn-clear-sync').addEventListener('click', () => {
       localStorage.removeItem(SYNC_URL_KEY);
+      localStorage.removeItem(GMAIL_BRIDGE_KEY);
       document.getElementById('sync-url-input').value = '';
-      syncModal.classList.add('hidden');
-      toast('已清除自動同步連結');
+      document.getElementById('gmail-bridge-input').value = '';
+      syncModal.close();
+      toast('已清除所有同步連結');
       render();
     });
     document.getElementById('btn-save-sync').addEventListener('click', async () => {
-      const url = document.getElementById('sync-url-input').value.trim();
-      if (!url) return toast('請輸入有效的試算表 CSV 連結', 'error');
-      localStorage.setItem(SYNC_URL_KEY, url);
-      syncModal.classList.add('hidden');
+      const csvUrl = document.getElementById('sync-url-input').value.trim();
+      const bridgeUrl = document.getElementById('gmail-bridge-input').value.trim();
+      if (!csvUrl && !bridgeUrl) return toast('請至少輸入一個有效連結', 'error');
+      if (csvUrl) localStorage.setItem(SYNC_URL_KEY, csvUrl); else localStorage.removeItem(SYNC_URL_KEY);
+      if (bridgeUrl) localStorage.setItem(GMAIL_BRIDGE_KEY, bridgeUrl); else localStorage.removeItem(GMAIL_BRIDGE_KEY);
+      syncModal.close();
       render();
-      await syncFromUrl(false);
+      if (bridgeUrl) await syncFromGmailBridge(false);
+      else if (csvUrl) await syncFromUrl(false);
     });
     document.getElementById('btn-sync-now').addEventListener('click', () => syncFromUrl(false));
 
-    // Initial render + 30s auto-polling if sync URL is configured
+    // Initial render + auto-load Gmail reconciliation snapshot or live bridge + 30s polling
     render();
+    syncFromGmailBridge(true);
     if (localStorage.getItem(SYNC_URL_KEY)) {
       syncFromUrl(true);
     }
