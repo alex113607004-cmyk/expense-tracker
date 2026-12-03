@@ -257,7 +257,7 @@
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 class="text-base font-bold text-slate-900">收支比較與當月淨結算</h2>
-              <p class="text-xs text-slate-500 mt-0.5">收入資料自動擷取自 Gmail 匯款／薪資撥款通知（國立中央大學撥帳管理系統等），與記帳表單支出進行月結對比</p>
+              <p class="text-xs text-slate-500 mt-0.5">手動輸入您的各筆收入（僅儲存於本機瀏覽器，不會公開上傳），自動與記帳表單支出進行月結對比</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <span class="text-xs font-medium text-slate-500">結算月份：</span>
@@ -268,9 +268,9 @@
           <!-- Selected Month 3 KPI Cards -->
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div class="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-5">
-              <p id="cf-kpi-inc-label" class="text-xs font-semibold text-emerald-800">當月總收入（Email 匯款）</p>
+              <p id="cf-kpi-inc-label" class="text-xs font-semibold text-emerald-800">當月總收入（手動輸入）</p>
               <p id="cf-kpi-inc" class="mt-1.5 text-2xl font-bold tabular-nums text-emerald-700">NT$ 0</p>
-              <p id="cf-kpi-inc-sub" class="mt-1 text-xs text-emerald-800/80">0 筆入帳紀錄</p>
+              <p id="cf-kpi-inc-sub" class="mt-1 text-xs text-emerald-800/80">0 筆收入紀錄</p>
             </div>
             <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-5">
               <p id="cf-kpi-exp-label" class="text-xs font-semibold text-slate-700">當月總支出（記帳表單）</p>
@@ -285,6 +285,41 @@
           </div>
         </section>
 
+        <!-- Manual Income Entry Form -->
+        <section class="rounded-2xl border border-emerald-200 bg-white p-5 shadow-sm space-y-3">
+          <div>
+            <h3 class="text-sm font-semibold text-slate-900">手動新增收入</h3>
+            <p class="text-xs text-slate-500">輸入收入日期、項目與金額後即自動存入本機瀏覽器並更新當月淨結算</p>
+          </div>
+          <form id="cf-income-form" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 text-xs items-end">
+            <label class="block space-y-1">
+              <span class="font-medium text-slate-700">入帳日期</span>
+              <input id="inc-date" type="date" required class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2" />
+            </label>
+            <label class="block space-y-1">
+              <span class="font-medium text-slate-700">類別</span>
+              <select id="inc-cat" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2">
+                <option value="薪資/津貼">薪資/津貼</option>
+                <option value="獎金/補助">獎金/補助</option>
+                <option value="零用金">零用金</option>
+                <option value="投資/股息">投資/股息</option>
+                <option value="其他收入">其他收入</option>
+              </select>
+            </label>
+            <label class="block space-y-1 lg:col-span-2">
+              <span class="font-medium text-slate-700">收入項目</span>
+              <input id="inc-title" type="text" required placeholder="例：11月薪資、兼職津貼、家教費..." class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2" />
+            </label>
+            <label class="block space-y-1">
+              <span class="font-medium text-slate-700">金額 (NT$)</span>
+              <input id="inc-amount" type="number" min="1" step="1" required placeholder="11457" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 tabular-nums" />
+            </label>
+            <div>
+              <button type="submit" class="w-full rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700 transition">新增收入</button>
+            </div>
+          </form>
+        </section>
+
         <!-- Monthly Income vs Expense Grouped Bar Chart -->
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -293,7 +328,7 @@
               <p class="text-xs text-slate-500">點擊任意月份柱狀圖可切換上方結算月份</p>
             </div>
             <div class="flex items-center gap-4 text-xs text-slate-600">
-              <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-emerald-500"></span>收入（匯款入帳）</span>
+              <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-emerald-500"></span>收入（手動輸入）</span>
               <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-blue-600"></span>支出（記帳表單）</span>
             </div>
           </div>
@@ -323,25 +358,25 @@
           </div>
         </section>
 
-        <!-- Email Income Records Table -->
+        <!-- Manual Income Records Table -->
         <section class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
           <div class="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-100">
             <div>
-              <h3 id="income-list-caption" class="text-sm font-semibold text-slate-900">Email 匯款收入明細</h3>
-              <p id="cf-income-meta" class="text-xs text-slate-500">共 0 筆入帳紀錄</p>
+              <h3 id="income-list-caption" class="text-sm font-semibold text-slate-900">已輸入收入明細（本機儲存）</h3>
+              <p id="cf-income-meta" class="text-xs text-slate-500">共 0 筆收入紀錄</p>
             </div>
-            <button id="btn-cf-sync" type="button" class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700">同步 Gmail 匯款通知</button>
+            <button id="btn-cf-clear-inc" type="button" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50">清空全部收入</button>
           </div>
           <div tabindex="0" role="region" aria-labelledby="income-list-caption" class="table-wrapper">
-            <table class="resp-table cf-income-table text-xs sm:text-sm" style="--label-2:'類別';--label-3:'收入項目';--label-4:'應發 / 扣款';--label-5:'實發金額';">
-              <caption class="sr-only">Email 匯款收入明細</caption>
+            <table class="resp-table cf-income-table text-xs sm:text-sm" style="--label-2:'類別';--label-3:'收入項目';--label-4:'金額';--label-5:'操作';">
+              <caption class="sr-only">已輸入收入明細</caption>
               <thead class="bg-slate-50 text-xs text-slate-500 border-b border-slate-200">
                 <tr>
                   <th scope="col" class="px-4 py-2.5 text-left font-medium">入帳日期</th>
                   <th scope="col" class="px-4 py-2.5 text-left font-medium">類別</th>
                   <th scope="col" class="px-4 py-2.5 text-left font-medium">收入項目</th>
-                  <th scope="col" class="px-4 py-2.5 text-right font-medium">應發 / 扣款</th>
-                  <th scope="col" class="px-4 py-2.5 text-right font-medium">實發金額</th>
+                  <th scope="col" class="px-4 py-2.5 text-right font-medium">金額</th>
+                  <th scope="col" class="px-4 py-2.5 text-right font-medium">操作</th>
                 </tr>
               </thead>
               <tbody id="cf-income-body" class="divide-y divide-slate-100 bg-white"></tbody>
@@ -564,14 +599,13 @@
       {"id":2,"d":"2026-10-18","c":"購物","i":"Levi牛仔褲","a":1281,"p":"信用卡","n":"蝦皮"}
     ];
 
-    let INCOMES = [
-      {"id":"inc_20261120_salary","d":"2026-11-20","title":"國立中央大學 兼職薪資（115年10月）","category":"薪資/津貼","gross":11760,"deduction":303,"a":11457,"source":"國立中央大學撥帳管理系統","note":"公(勞)保費代扣 NT$303"},
-      {"id":"inc_20261020_salary","d":"2026-10-20","title":"國立中央大學 兼職薪資（115年09月）","category":"薪資/津貼","gross":11760,"deduction":317,"a":11443,"source":"國立中央大學撥帳管理系統","note":"公(勞)保費代扣 NT$317"},
-      {"id":"inc_20260925_petty","d":"2026-09-25","title":"國立中央大學 零用金撥款（研究計畫）","category":"零用金/補助","gross":600,"deduction":0,"a":600,"source":"國立中央大學撥帳管理系統","note":"研究計畫零用金"},
-      {"id":"inc_20260904_petty1","d":"2026-09-04","title":"國立中央大學 零用金撥款（台聯大音樂會 #1）","category":"零用金/補助","gross":3500,"deduction":0,"a":3500,"source":"國立中央大學撥帳管理系統","note":"115年台聯大四校聯合音樂會"},
-      {"id":"inc_20260904_petty2","d":"2026-09-04","title":"國立中央大學 零用金撥款（台聯大音樂會 #2）","category":"零用金/補助","gross":6250,"deduction":0,"a":6250,"source":"國立中央大學撥帳管理系統","note":"115年台聯大四校聯合音樂會"},
-      {"id":"inc_20260902_reimb","d":"2026-09-02","title":"國立中央大學 代墊撥款（音樂會場地費）","category":"代墊歸墊","gross":6250,"deduction":0,"a":6250,"source":"國立中央大學撥帳管理系統","note":"代墊(不列稅)"}
-    ];
+    const INCOMES_KEY = 'tw_expense_manual_incomes_v1';
+    let INCOMES = [];
+    try {
+      const savedInc = JSON.parse(localStorage.getItem(INCOMES_KEY) || '[]');
+      if (Array.isArray(savedInc)) INCOMES = savedInc;
+    } catch {}
+    const saveIncomes = () => { try { localStorage.setItem(INCOMES_KEY, JSON.stringify(INCOMES)); } catch {} };
 
     const ALIASES = {
       foodpanda: ['foodpanda','熊貓','富胖達','富胖達股份有限公司'],
@@ -994,9 +1028,6 @@
         EXPENSES = data.expenses;
         document.getElementById('hdr-count').textContent = String(EXPENSES.length);
       }
-      if (Array.isArray(data.incomes) && data.incomes.length > 0) {
-        INCOMES = data.incomes;
-      }
       if (Array.isArray(data.gmailRecords) && data.gmailRecords.length > 0) {
         const manualEmails = store.emails.filter(e => e.source === 'manual');
         const incoming = data.gmailRecords.map(r => ({
@@ -1355,9 +1386,9 @@
       // 3. Render selected month 3 KPI cards
       const sel = monthMap.get(state.cfMonth) || curData;
       const selNet = sel.inc - sel.exp;
-      document.getElementById('cf-kpi-inc-label').textContent = `${sel.ym} 總收入（Email 匯款）`;
+      document.getElementById('cf-kpi-inc-label').textContent = `${sel.ym} 總收入（手動輸入）`;
       document.getElementById('cf-kpi-inc').textContent = fmtTWD(sel.inc);
-      document.getElementById('cf-kpi-inc-sub').textContent = `${sel.incCnt} 筆匯款入帳紀錄`;
+      document.getElementById('cf-kpi-inc-sub').textContent = `${sel.incCnt} 筆收入紀錄`;
 
       document.getElementById('cf-kpi-exp-label').textContent = `${sel.ym} 總支出（記帳表單）`;
       document.getElementById('cf-kpi-exp').textContent = fmtTWD(sel.exp);
@@ -1437,20 +1468,29 @@
         </tr>`;
       }).join('');
 
-      // 6. Email Income Records Table (filtered to selected month or all with highlight)
+      // 6. Manual Income Records Table
       const sortedInc = [...INCOMES].sort((a, b) => String(b.d).localeCompare(String(a.d)));
-      document.getElementById('cf-income-meta').textContent = `共 ${sortedInc.length} 筆 Email 匯款入帳紀錄（${sel.ym} 共 ${sel.incCnt} 筆，合計 ${fmtTWD(sel.inc)}）`;
-      document.getElementById('cf-income-body').innerHTML = sortedInc.length ? sortedInc.map(inc => {
+      document.getElementById('cf-income-meta').textContent = `共 ${sortedInc.length} 筆手動收入紀錄（${sel.ym} 共 ${sel.incCnt} 筆，合計 ${fmtTWD(sel.inc)}）`;
+      const incBody = document.getElementById('cf-income-body');
+      incBody.innerHTML = sortedInc.length ? sortedInc.map(inc => {
         const inSel = inc.d && inc.d.slice(0, 7) === state.cfMonth;
-        const grossInfo = inc.deduction > 0 ? `應發 ${fmtTWD(inc.gross)} / 扣 ${fmtTWD(inc.deduction)}` : `全額實發`;
         return `<tr class="hover:bg-emerald-50/40 ${inSel ? 'bg-emerald-50/30' : ''}">
           <th scope="row" class="px-4 py-2.5 font-mono text-xs whitespace-nowrap text-slate-700">${escapeHtml(inc.d)}</th>
-          <td class="px-4 py-2.5 whitespace-nowrap"><span class="rounded-md bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">${escapeHtml(inc.category || '匯款收入')}</span></td>
-          <td class="px-4 py-2.5 font-medium text-slate-900">${escapeHtml(inc.title)}${inc.note ? `<span class="block text-[11px] font-normal text-slate-500">${escapeHtml(inc.note)}</span>` : ''}</td>
-          <td class="px-4 py-2.5 text-right text-xs text-slate-500 whitespace-nowrap">${escapeHtml(grossInfo)}</td>
+          <td class="px-4 py-2.5 whitespace-nowrap"><span class="rounded-md bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">${escapeHtml(inc.category || '其他收入')}</span></td>
+          <td class="px-4 py-2.5 font-medium text-slate-900">${escapeHtml(inc.title)}</td>
           <td class="px-4 py-2.5 text-right font-bold tabular-nums whitespace-nowrap text-emerald-700">+${fmtTWD(inc.a)}</td>
+          <td class="px-4 py-2.5 text-right whitespace-nowrap"><button type="button" data-del-inc="${escapeHtml(inc.id)}" class="del-inc-btn rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-100">刪除</button></td>
         </tr>`;
-      }).join('') : '<tr><td colspan="5" class="px-4 py-8 text-center text-xs text-slate-400">尚未載入任何 Email 匯款收入紀錄</td></tr>';
+      }).join('') : '<tr><td colspan="5" class="px-4 py-8 text-center text-xs text-slate-400">尚未輸入任何收入紀錄，請使用上方表單新增</td></tr>';
+      incBody.querySelectorAll('.del-inc-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-del-inc');
+          INCOMES = INCOMES.filter(x => String(x.id) !== id);
+          saveIncomes();
+          toast('已刪除該筆收入紀錄');
+          renderCashflow();
+        });
+      });
     }
 
     function render() {
@@ -1554,7 +1594,29 @@
     document.getElementById('tab-cashflow').addEventListener('click', () => { state.tab = 'cashflow'; render(); });
     document.getElementById('tab-reconcile').addEventListener('click', () => { state.tab = 'reconcile'; render(); });
     document.getElementById('dash-net-strip').addEventListener('click', () => { state.tab = 'cashflow'; render(); });
-    document.getElementById('btn-cf-sync').addEventListener('click', () => syncFromGmailBridge(false));
+    document.getElementById('inc-date').value = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(new Date());
+    document.getElementById('cf-income-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const d = document.getElementById('inc-date').value;
+      const category = document.getElementById('inc-cat').value;
+      const title = document.getElementById('inc-title').value.trim();
+      const a = parseFloat(document.getElementById('inc-amount').value);
+      if (!d || !title || Number.isNaN(a) || a <= 0) return toast('請完整填寫日期、項目與大於 0 的金額', 'error');
+      INCOMES.push({ id: `inc_${Date.now()}_${Math.floor(Math.random()*1000)}`, d, category, title, a });
+      saveIncomes();
+      state.cfMonth = d.slice(0, 7);
+      document.getElementById('inc-title').value = '';
+      document.getElementById('inc-amount').value = '';
+      toast(`已新增收入「${title}」${fmtTWD(a)}`, 'success');
+      renderCashflow();
+    });
+    document.getElementById('btn-cf-clear-inc').addEventListener('click', () => {
+      if (!INCOMES.length) return;
+      INCOMES = [];
+      saveIncomes();
+      toast('已清空所有手動輸入的收入紀錄');
+      renderCashflow();
+    });
     document.getElementById('kpi-recon-card').addEventListener('click', () => { state.tab = 'reconcile'; render(); });
     document.querySelectorAll('.preset-btn').forEach(b => b.addEventListener('click', () => applyPreset(b.getAttribute('data-preset'))));
     document.querySelectorAll('.gran-btn').forEach(b => b.addEventListener('click', () => { state.gran = b.getAttribute('data-gran'); render(); }));
