@@ -14,6 +14,68 @@
       overflow: hidden;
       overscroll-behavior: contain;
     }
+    .table-wrapper {
+      overflow: auto;
+      max-inline-size: 100%;
+      max-block-size: min(480px, 75vh);
+      container-type: inline-size;
+    }
+    .resp-table {
+      border-collapse: separate;
+      border-spacing: 0;
+      width: 100%;
+    }
+    .resp-table thead {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 1;
+    }
+    .resp-table tbody th {
+      position: sticky;
+      inset-inline-start: 0;
+      background: #ffffff;
+      text-align: left;
+    }
+    @container (width < 600px) {
+      .resp-table, .resp-table thead, .resp-table tbody, .resp-table tr, .resp-table th, .resp-table td {
+        display: block;
+      }
+      .resp-table thead {
+        display: none;
+      }
+      .resp-table tr {
+        margin-block-end: 0.75rem;
+        border: 1px solid #e2e8f0;
+        border-radius: 0.75rem;
+        overflow: hidden;
+      }
+      .resp-table tbody th {
+        position: sticky;
+        inset-block-start: 0;
+        z-index: 2;
+        background: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+      }
+      .resp-table td {
+        display: flex;
+        justify-content: space-between;
+        gap: 0.5rem;
+        text-align: right;
+      }
+      .resp-table td::before {
+        font-weight: 600;
+        color: #64748b;
+        text-align: left;
+      }
+      .resp-table.cf-monthly-table td:nth-child(2)::before { content: var(--label-2) ": "; }
+      .resp-table.cf-monthly-table td:nth-child(3)::before { content: var(--label-3) ": "; }
+      .resp-table.cf-monthly-table td:nth-child(4)::before { content: var(--label-4) ": "; }
+      .resp-table.cf-monthly-table td:nth-child(5)::before { content: var(--label-5) ": "; }
+      .resp-table.cf-income-table td:nth-child(2)::before { content: var(--label-2) ": "; }
+      .resp-table.cf-income-table td:nth-child(3)::before { content: var(--label-3) ": "; }
+      .resp-table.cf-income-table td:nth-child(4)::before { content: var(--label-4) ": "; }
+      .resp-table.cf-income-table td:nth-child(5)::before { content: var(--label-5) ": "; }
+    }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-900 antialiased m-0 p-0">
@@ -33,6 +95,7 @@
         <div class="flex flex-wrap items-center gap-2">
           <nav class="flex items-center gap-1" aria-label="主導覽">
             <button id="tab-dashboard" type="button" class="rounded-lg px-3 py-1.5 text-xs sm:text-sm font-medium transition">支出儀表板</button>
+            <button id="tab-cashflow" type="button" class="rounded-lg px-3 py-1.5 text-xs sm:text-sm font-medium transition">收支結算</button>
             <button id="tab-reconcile" type="button" class="rounded-lg px-3 py-1.5 text-xs sm:text-sm font-medium transition">憑證核對中心</button>
           </nav>
           <button id="btn-gmail-sync-hdr" type="button" class="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700">
@@ -52,6 +115,19 @@
     <main class="mx-auto w-full max-w-7xl flex-1 px-4 py-5 space-y-5">
       <!-- DASHBOARD VIEW -->
       <div id="view-dashboard" class="space-y-5">
+        <!-- Quick Monthly Net Settlement Strip -->
+        <section id="dash-net-strip" class="cursor-pointer rounded-2xl border border-slate-200 bg-white px-5 py-3.5 shadow-sm hover:border-blue-300 transition flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-3 text-xs">
+            <span id="dash-net-month" class="rounded-full bg-slate-100 px-2.5 py-1 font-bold text-slate-800">本月結算</span>
+            <span class="text-slate-600">收入 <strong id="dash-net-inc" class="text-emerald-700 tabular-nums">NT$ 0</strong></span>
+            <span class="text-slate-300">−</span>
+            <span class="text-slate-600">支出 <strong id="dash-net-exp" class="text-slate-900 tabular-nums">NT$ 0</strong></span>
+            <span class="text-slate-300">=</span>
+            <span id="dash-net-val" class="font-bold tabular-nums text-slate-900">NT$ 0</span>
+          </div>
+          <span class="text-xs font-medium text-blue-600">查看完整收支比較與各月結算 →</span>
+        </section>
+
         <!-- Filter Bar -->
         <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
@@ -169,6 +245,106 @@
                 </tr>
               </thead>
               <tbody id="ledger-body" class="divide-y divide-slate-100 bg-white"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- CASHFLOW (INCOME VS EXPENSE) VIEW -->
+      <div id="view-cashflow" class="hidden space-y-5">
+        <!-- Month Selector & Header -->
+        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">收支比較與當月淨結算</h2>
+              <p class="text-xs text-slate-500 mt-0.5">收入資料自動擷取自 Gmail 匯款／薪資撥款通知（國立中央大學撥帳管理系統等），與記帳表單支出進行月結對比</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-medium text-slate-500">結算月份：</span>
+              <div id="cf-month-pills" class="flex flex-wrap gap-1.5"></div>
+            </div>
+          </div>
+
+          <!-- Selected Month 3 KPI Cards -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-5">
+              <p id="cf-kpi-inc-label" class="text-xs font-semibold text-emerald-800">當月總收入（Email 匯款）</p>
+              <p id="cf-kpi-inc" class="mt-1.5 text-2xl font-bold tabular-nums text-emerald-700">NT$ 0</p>
+              <p id="cf-kpi-inc-sub" class="mt-1 text-xs text-emerald-800/80">0 筆入帳紀錄</p>
+            </div>
+            <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-5">
+              <p id="cf-kpi-exp-label" class="text-xs font-semibold text-slate-700">當月總支出（記帳表單）</p>
+              <p id="cf-kpi-exp" class="mt-1.5 text-2xl font-bold tabular-nums text-slate-900">NT$ 0</p>
+              <p id="cf-kpi-exp-sub" class="mt-1 text-xs text-slate-500">0 筆支出紀錄</p>
+            </div>
+            <div id="cf-kpi-net-card" class="rounded-2xl border border-blue-200 bg-blue-50/50 p-5">
+              <p id="cf-kpi-net-label" class="text-xs font-semibold text-blue-900">當月淨結算</p>
+              <p id="cf-kpi-net" class="mt-1.5 text-2xl font-bold tabular-nums text-blue-800">NT$ 0</p>
+              <p id="cf-kpi-net-sub" class="mt-1 text-xs text-slate-600">—</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Monthly Income vs Expense Grouped Bar Chart -->
+        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-semibold text-slate-900">各月收入 vs. 支出比較圖</h3>
+              <p class="text-xs text-slate-500">點擊任意月份柱狀圖可切換上方結算月份</p>
+            </div>
+            <div class="flex items-center gap-4 text-xs text-slate-600">
+              <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-emerald-500"></span>收入（匯款入帳）</span>
+              <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-blue-600"></span>支出（記帳表單）</span>
+            </div>
+          </div>
+          <div id="cf-bar-chart" class="w-full overflow-x-auto"></div>
+        </section>
+
+        <!-- Monthly Settlement Summary Table -->
+        <section class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-slate-100">
+            <h3 id="monthly-cashflow-caption" class="text-sm font-semibold text-slate-900">各月收支結算總表</h3>
+            <p class="text-xs text-slate-500">正數代表當月淨收入（結餘），負數代表當月淨支出（超支）</p>
+          </div>
+          <div tabindex="0" role="region" aria-labelledby="monthly-cashflow-caption" class="table-wrapper">
+            <table class="resp-table cf-monthly-table text-xs sm:text-sm" style="--label-2:'當月收入';--label-3:'當月支出';--label-4:'當月淨結算';--label-5:'結算狀態 / 儲蓄率';">
+              <caption class="sr-only">各月收支結算總表</caption>
+              <thead class="bg-slate-50 text-xs text-slate-500 border-b border-slate-200">
+                <tr>
+                  <th scope="col" class="px-4 py-2.5 text-left font-medium">月份</th>
+                  <th scope="col" class="px-4 py-2.5 text-right font-medium">當月收入</th>
+                  <th scope="col" class="px-4 py-2.5 text-right font-medium">當月支出</th>
+                  <th scope="col" class="px-4 py-2.5 text-right font-medium">當月淨結算</th>
+                  <th scope="col" class="px-4 py-2.5 text-left font-medium">結算狀態 / 儲蓄率</th>
+                </tr>
+              </thead>
+              <tbody id="cf-monthly-body" class="divide-y divide-slate-100 bg-white"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Email Income Records Table -->
+        <section class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+          <div class="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-100">
+            <div>
+              <h3 id="income-list-caption" class="text-sm font-semibold text-slate-900">Email 匯款收入明細</h3>
+              <p id="cf-income-meta" class="text-xs text-slate-500">共 0 筆入帳紀錄</p>
+            </div>
+            <button id="btn-cf-sync" type="button" class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700">同步 Gmail 匯款通知</button>
+          </div>
+          <div tabindex="0" role="region" aria-labelledby="income-list-caption" class="table-wrapper">
+            <table class="resp-table cf-income-table text-xs sm:text-sm" style="--label-2:'類別';--label-3:'收入項目';--label-4:'應發 / 扣款';--label-5:'實發金額';">
+              <caption class="sr-only">Email 匯款收入明細</caption>
+              <thead class="bg-slate-50 text-xs text-slate-500 border-b border-slate-200">
+                <tr>
+                  <th scope="col" class="px-4 py-2.5 text-left font-medium">入帳日期</th>
+                  <th scope="col" class="px-4 py-2.5 text-left font-medium">類別</th>
+                  <th scope="col" class="px-4 py-2.5 text-left font-medium">收入項目</th>
+                  <th scope="col" class="px-4 py-2.5 text-right font-medium">應發 / 扣款</th>
+                  <th scope="col" class="px-4 py-2.5 text-right font-medium">實發金額</th>
+                </tr>
+              </thead>
+              <tbody id="cf-income-body" class="divide-y divide-slate-100 bg-white"></tbody>
             </table>
           </div>
         </section>
@@ -388,6 +564,15 @@
       {"id":2,"d":"2026-10-18","c":"購物","i":"Levi牛仔褲","a":1281,"p":"信用卡","n":"蝦皮"}
     ];
 
+    let INCOMES = [
+      {"id":"inc_20261120_salary","d":"2026-11-20","title":"國立中央大學 兼職薪資（115年10月）","category":"薪資/津貼","gross":11760,"deduction":303,"a":11457,"source":"國立中央大學撥帳管理系統","note":"公(勞)保費代扣 NT$303"},
+      {"id":"inc_20261020_salary","d":"2026-10-20","title":"國立中央大學 兼職薪資（115年09月）","category":"薪資/津貼","gross":11760,"deduction":317,"a":11443,"source":"國立中央大學撥帳管理系統","note":"公(勞)保費代扣 NT$317"},
+      {"id":"inc_20260925_petty","d":"2026-09-25","title":"國立中央大學 零用金撥款（研究計畫）","category":"零用金/補助","gross":600,"deduction":0,"a":600,"source":"國立中央大學撥帳管理系統","note":"研究計畫零用金"},
+      {"id":"inc_20260904_petty1","d":"2026-09-04","title":"國立中央大學 零用金撥款（台聯大音樂會 #1）","category":"零用金/補助","gross":3500,"deduction":0,"a":3500,"source":"國立中央大學撥帳管理系統","note":"115年台聯大四校聯合音樂會"},
+      {"id":"inc_20260904_petty2","d":"2026-09-04","title":"國立中央大學 零用金撥款（台聯大音樂會 #2）","category":"零用金/補助","gross":6250,"deduction":0,"a":6250,"source":"國立中央大學撥帳管理系統","note":"115年台聯大四校聯合音樂會"},
+      {"id":"inc_20260902_reimb","d":"2026-09-02","title":"國立中央大學 代墊撥款（音樂會場地費）","category":"代墊歸墊","gross":6250,"deduction":0,"a":6250,"source":"國立中央大學撥帳管理系統","note":"代墊(不列稅)"}
+    ];
+
     const ALIASES = {
       foodpanda: ['foodpanda','熊貓','富胖達','富胖達股份有限公司'],
       shopee: ['shopee','蝦皮','蝦皮購物','樂購蝦皮'],
@@ -451,6 +636,7 @@
 
     const state = {
       tab: 'dashboard',
+      cfMonth: new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(new Date()).slice(0, 7),
       startDate: '',
       endDate: '',
       preset: 'all',
@@ -808,6 +994,9 @@
         EXPENSES = data.expenses;
         document.getElementById('hdr-count').textContent = String(EXPENSES.length);
       }
+      if (Array.isArray(data.incomes) && data.incomes.length > 0) {
+        INCOMES = data.incomes;
+      }
       if (Array.isArray(data.gmailRecords) && data.gmailRecords.length > 0) {
         const manualEmails = store.emails.filter(e => e.source === 'manual');
         const incoming = data.gmailRecords.map(r => ({
@@ -1112,10 +1301,164 @@
       });
     }
 
+    function renderCashflow() {
+      const monthMap = new Map();
+      const ensure = (ym) => {
+        if (!monthMap.has(ym)) monthMap.set(ym, { ym, inc: 0, exp: 0, incCnt: 0, expCnt: 0 });
+        return monthMap.get(ym);
+      };
+      const curYm = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(new Date()).slice(0, 7);
+      ensure(curYm);
+      EXPENSES.forEach(e => {
+        if (!e.d) return;
+        const m = ensure(e.d.slice(0, 7));
+        m.exp += Number(e.a) || 0;
+        m.expCnt++;
+      });
+      INCOMES.forEach(i => {
+        if (!i.d) return;
+        const m = ensure(i.d.slice(0, 7));
+        m.inc += Number(i.a) || 0;
+        m.incCnt++;
+      });
+
+      const monthsDesc = [...monthMap.values()].sort((a, b) => b.ym.localeCompare(a.ym));
+      const monthsAsc = [...monthsDesc].reverse();
+      if (!monthMap.has(state.cfMonth) && monthsDesc.length) {
+        state.cfMonth = monthsDesc[0].ym;
+      }
+
+      // 1. Update Dashboard quick strip (always shows current month curYm)
+      const curData = monthMap.get(curYm) || { ym: curYm, inc: 0, exp: 0, incCnt: 0, expCnt: 0 };
+      const curNet = curData.inc - curData.exp;
+      document.getElementById('dash-net-month').textContent = `${curYm} 本月結算`;
+      document.getElementById('dash-net-inc').textContent = fmtTWD(curData.inc);
+      document.getElementById('dash-net-exp').textContent = fmtTWD(curData.exp);
+      const dashNetVal = document.getElementById('dash-net-val');
+      dashNetVal.textContent = curNet >= 0 ? `淨收入 +${fmtTWD(curNet)}` : `淨支出 -${fmtTWD(Math.abs(curNet))}`;
+      dashNetVal.className = `font-bold tabular-nums ${curNet >= 0 ? 'text-emerald-700' : 'text-rose-600'}`;
+
+      // 2. Render month selector pills
+      const pillsEl = document.getElementById('cf-month-pills');
+      pillsEl.innerHTML = monthsDesc.map(m => {
+        const active = m.ym === state.cfMonth;
+        const tag = m.ym === curYm ? ' (本月)' : '';
+        return `<button type="button" data-ym="${escapeHtml(m.ym)}" class="cf-ym-btn rounded-lg px-2.5 py-1 text-xs font-medium border transition ${active ? 'bg-blue-600 text-white border-blue-600' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">${escapeHtml(m.ym + tag)}</button>`;
+      }).join('');
+      pillsEl.querySelectorAll('.cf-ym-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.cfMonth = btn.getAttribute('data-ym');
+          renderCashflow();
+        });
+      });
+
+      // 3. Render selected month 3 KPI cards
+      const sel = monthMap.get(state.cfMonth) || curData;
+      const selNet = sel.inc - sel.exp;
+      document.getElementById('cf-kpi-inc-label').textContent = `${sel.ym} 總收入（Email 匯款）`;
+      document.getElementById('cf-kpi-inc').textContent = fmtTWD(sel.inc);
+      document.getElementById('cf-kpi-inc-sub').textContent = `${sel.incCnt} 筆匯款入帳紀錄`;
+
+      document.getElementById('cf-kpi-exp-label').textContent = `${sel.ym} 總支出（記帳表單）`;
+      document.getElementById('cf-kpi-exp').textContent = fmtTWD(sel.exp);
+      document.getElementById('cf-kpi-exp-sub').textContent = `${sel.expCnt} 筆支出紀錄`;
+
+      const netCard = document.getElementById('cf-kpi-net-card');
+      const netLbl = document.getElementById('cf-kpi-net-label');
+      const netVal = document.getElementById('cf-kpi-net');
+      const netSub = document.getElementById('cf-kpi-net-sub');
+      if (selNet >= 0) {
+        netCard.className = 'rounded-2xl border border-emerald-300 bg-emerald-50 p-5';
+        netLbl.className = 'text-xs font-semibold text-emerald-900';
+        netLbl.textContent = `${sel.ym} 結算：淨收入（結餘）`;
+        netVal.className = 'mt-1.5 text-2xl font-bold tabular-nums text-emerald-700';
+        netVal.textContent = `+${fmtTWD(selNet)}`;
+        const rate = sel.inc > 0 ? ((selNet / sel.inc) * 100).toFixed(1) : '0.0';
+        netSub.textContent = sel.inc > 0 ? `儲蓄率 ${rate}%（收入大於支出）` : '本月尚無收支紀錄';
+      } else {
+        netCard.className = 'rounded-2xl border border-rose-300 bg-rose-50 p-5';
+        netLbl.className = 'text-xs font-semibold text-rose-900';
+        netLbl.textContent = `${sel.ym} 結算：淨支出（超支）`;
+        netVal.className = 'mt-1.5 text-2xl font-bold tabular-nums text-rose-700';
+        netVal.textContent = `-${fmtTWD(Math.abs(selNet))}`;
+        netSub.textContent = sel.inc > 0
+          ? `支出為收入的 ${((sel.exp / sel.inc) * 100).toFixed(1)}%`
+          : '本月尚未收到薪資／匯款入帳通知';
+      }
+
+      // 4. Grouped SVG Bar Chart (Income vs Expense by Month)
+      const chartEl = document.getElementById('cf-bar-chart');
+      const maxV = Math.max(...monthsAsc.flatMap(m => [m.inc, m.exp]), 1);
+      const grpW = 92, barW = 28, gap = 8;
+      const W = Math.max(460, monthsAsc.length * (grpW + 24) + 80);
+      const H = 220;
+      const groups = monthsAsc.map((m, idx) => {
+        const x0 = 56 + idx * (grpW + 24);
+        const hInc = m.inc > 0 ? Math.max(4, Math.round((m.inc / maxV) * (H - 58))) : 0;
+        const hExp = m.exp > 0 ? Math.max(4, Math.round((m.exp / maxV) * (H - 58))) : 0;
+        const yInc = H - 30 - hInc;
+        const yExp = H - 30 - hExp;
+        const isSel = m.ym === state.cfMonth;
+        return `<g class="cursor-pointer cf-bar-grp" data-ym="${escapeHtml(m.ym)}">
+          ${isSel ? `<rect x="${x0 - 8}" y="12" width="${barW * 2 + gap + 16}" height="${H - 38}" rx="8" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"></rect>` : ''}
+          <rect x="${x0}" y="${yInc}" width="${barW}" height="${hInc}" rx="4" fill="#10b981"><title>${m.ym} 收入：${fmtTWD(m.inc)}</title></rect>
+          <rect x="${x0 + barW + gap}" y="${yExp}" width="${barW}" height="${hExp}" rx="4" fill="#2563eb"><title>${m.ym} 支出：${fmtTWD(m.exp)}</title></rect>
+          ${m.inc > 0 ? `<text x="${x0 + barW/2}" y="${yInc - 5}" text-anchor="middle" fill="#047857" font-size="10" font-weight="600">${Math.round(m.inc).toLocaleString()}</text>` : ''}
+          ${m.exp > 0 ? `<text x="${x0 + barW + gap + barW/2}" y="${yExp - 5}" text-anchor="middle" fill="#1d4ed8" font-size="10" font-weight="600">${Math.round(m.exp).toLocaleString()}</text>` : ''}
+          <text x="${x0 + barW + gap/2}" y="${H - 10}" text-anchor="middle" fill="${isSel ? '#1d4ed8' : '#475569'}" font-size="11" font-weight="${isSel ? '700' : '500'}">${escapeHtml(m.ym)}</text>
+        </g>`;
+      }).join('');
+      chartEl.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" class="block">
+        <line x1="48" y1="${H - 30}" x2="${W - 12}" y2="${H - 30}" stroke="#cbd5e1" />
+        <text x="44" y="24" text-anchor="end" fill="#64748b" font-size="10">${Math.round(maxV).toLocaleString()}</text>
+        <text x="44" y="${H - 30}" text-anchor="end" fill="#64748b" font-size="10">0</text>
+        ${groups}
+      </svg>`;
+      chartEl.querySelectorAll('.cf-bar-grp').forEach(g => {
+        g.addEventListener('click', () => {
+          state.cfMonth = g.getAttribute('data-ym');
+          renderCashflow();
+        });
+      });
+
+      // 5. Monthly Settlement Summary Table
+      document.getElementById('cf-monthly-body').innerHTML = monthsDesc.map(m => {
+        const net = m.inc - m.exp;
+        const isPos = net >= 0;
+        const statusText = isPos
+          ? (m.inc > 0 ? `淨收入（儲蓄率 ${((net / m.inc) * 100).toFixed(1)}%）` : '無收支')
+          : (m.inc > 0 ? `淨支出（超支 ${fmtTWD(Math.abs(net))}）` : '淨支出（本月尚未入帳）');
+        return `<tr class="hover:bg-blue-50/40 ${m.ym === state.cfMonth ? 'bg-blue-50/50' : ''}">
+          <th scope="row" class="px-4 py-2.5 font-mono font-semibold whitespace-nowrap text-slate-800">${escapeHtml(m.ym)}${m.ym === curYm ? ' <span class="ml-1 rounded bg-blue-100 px-1.5 py-0.5 text-[10px] text-blue-700">本月</span>' : ''}</th>
+          <td class="px-4 py-2.5 text-right font-semibold tabular-nums whitespace-nowrap text-emerald-700">${fmtTWD(m.inc)} <span class="text-[11px] font-normal text-slate-400">(${m.incCnt})</span></td>
+          <td class="px-4 py-2.5 text-right font-semibold tabular-nums whitespace-nowrap text-slate-900">${fmtTWD(m.exp)} <span class="text-[11px] font-normal text-slate-400">(${m.expCnt})</span></td>
+          <td class="px-4 py-2.5 text-right font-bold tabular-nums whitespace-nowrap ${isPos ? 'text-emerald-700' : 'text-rose-600'}">${isPos ? '+' : '-'}${fmtTWD(Math.abs(net))}</td>
+          <td class="px-4 py-2.5 whitespace-nowrap"><span class="rounded-full border px-2.5 py-0.5 text-xs font-medium ${isPos ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-700'}">${escapeHtml(statusText)}</span></td>
+        </tr>`;
+      }).join('');
+
+      // 6. Email Income Records Table (filtered to selected month or all with highlight)
+      const sortedInc = [...INCOMES].sort((a, b) => String(b.d).localeCompare(String(a.d)));
+      document.getElementById('cf-income-meta').textContent = `共 ${sortedInc.length} 筆 Email 匯款入帳紀錄（${sel.ym} 共 ${sel.incCnt} 筆，合計 ${fmtTWD(sel.inc)}）`;
+      document.getElementById('cf-income-body').innerHTML = sortedInc.length ? sortedInc.map(inc => {
+        const inSel = inc.d && inc.d.slice(0, 7) === state.cfMonth;
+        const grossInfo = inc.deduction > 0 ? `應發 ${fmtTWD(inc.gross)} / 扣 ${fmtTWD(inc.deduction)}` : `全額實發`;
+        return `<tr class="hover:bg-emerald-50/40 ${inSel ? 'bg-emerald-50/30' : ''}">
+          <th scope="row" class="px-4 py-2.5 font-mono text-xs whitespace-nowrap text-slate-700">${escapeHtml(inc.d)}</th>
+          <td class="px-4 py-2.5 whitespace-nowrap"><span class="rounded-md bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">${escapeHtml(inc.category || '匯款收入')}</span></td>
+          <td class="px-4 py-2.5 font-medium text-slate-900">${escapeHtml(inc.title)}${inc.note ? `<span class="block text-[11px] font-normal text-slate-500">${escapeHtml(inc.note)}</span>` : ''}</td>
+          <td class="px-4 py-2.5 text-right text-xs text-slate-500 whitespace-nowrap">${escapeHtml(grossInfo)}</td>
+          <td class="px-4 py-2.5 text-right font-bold tabular-nums whitespace-nowrap text-emerald-700">+${fmtTWD(inc.a)}</td>
+        </tr>`;
+      }).join('') : '<tr><td colspan="5" class="px-4 py-8 text-center text-xs text-slate-400">尚未載入任何 Email 匯款收入紀錄</td></tr>';
+    }
+
     function render() {
       document.getElementById('view-dashboard').classList.toggle('hidden', state.tab !== 'dashboard');
+      document.getElementById('view-cashflow').classList.toggle('hidden', state.tab !== 'cashflow');
       document.getElementById('view-reconcile').classList.toggle('hidden', state.tab !== 'reconcile');
       document.getElementById('tab-dashboard').className = `rounded-lg px-3 py-1.5 text-xs sm:text-sm font-medium transition ${state.tab==='dashboard' ? 'bg-blue-50 text-blue-700' : 'text-slate-600 hover:bg-slate-100'}`;
+      document.getElementById('tab-cashflow').className = `rounded-lg px-3 py-1.5 text-xs sm:text-sm font-medium transition ${state.tab==='cashflow' ? 'bg-blue-50 text-blue-700' : 'text-slate-600 hover:bg-slate-100'}`;
       document.getElementById('tab-reconcile').className = `rounded-lg px-3 py-1.5 text-xs sm:text-sm font-medium transition ${state.tab==='reconcile' ? 'bg-blue-50 text-blue-700' : 'text-slate-600 hover:bg-slate-100'}`;
 
       const hasSyncUrl = Boolean(localStorage.getItem(SYNC_URL_KEY));
@@ -1202,12 +1545,16 @@
         </tr>`;
       }).join('') : '<tr><td colspan="7" class="px-4 py-10 text-center text-xs text-slate-400">找不到符合篩選條件的支出紀錄</td></tr>';
 
+      renderCashflow();
       renderReconcile();
     }
 
     // Event bindings
     document.getElementById('tab-dashboard').addEventListener('click', () => { state.tab = 'dashboard'; render(); });
+    document.getElementById('tab-cashflow').addEventListener('click', () => { state.tab = 'cashflow'; render(); });
     document.getElementById('tab-reconcile').addEventListener('click', () => { state.tab = 'reconcile'; render(); });
+    document.getElementById('dash-net-strip').addEventListener('click', () => { state.tab = 'cashflow'; render(); });
+    document.getElementById('btn-cf-sync').addEventListener('click', () => syncFromGmailBridge(false));
     document.getElementById('kpi-recon-card').addEventListener('click', () => { state.tab = 'reconcile'; render(); });
     document.querySelectorAll('.preset-btn').forEach(b => b.addEventListener('click', () => applyPreset(b.getAttribute('data-preset'))));
     document.querySelectorAll('.gran-btn').forEach(b => b.addEventListener('click', () => { state.gran = b.getAttribute('data-gran'); render(); }));

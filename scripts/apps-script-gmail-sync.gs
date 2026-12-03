@@ -21,10 +21,12 @@ function doGet(e) {
   const days = Math.min(180, Math.max(7, Number((e && e.parameter && e.parameter.days) || LOOKBACK_DAYS)));
   const expenses = readExpensesFromSheet_();
   const gmailRecords = searchGmailPayments_(days);
+  const incomes = searchGmailIncomes_(Math.max(days, 120));
   return jsonResponse({
     updatedAt: new Date().toISOString(),
     lookbackDays: days,
     expenses: expenses,
+    incomes: incomes,
     gmailRecords: gmailRecords
   });
 }
@@ -213,4 +215,115 @@ function parseSingleReceipt_(msgId, subject, sender, fallbackDate, text) {
     paymentHint: /MyCard/i.test(full) ? '其他' : (/OpenAI/i.test(full) ? '金融卡' : '信用卡'),
     invoiceNumber: invoiceNumber
   };
+}
+
+function rocToIso_(raw) {
+  if (!raw) return '';
+  const m1 = String(raw).match(/^(\d{3})\/(\d{2})\/(\d{2})$/);
+  if (m1) return (Number(m1[1]) + 1911) + '-' + m1[2] + '-' + m1[3];
+  const m2 = String(raw).match(/^(\d{3})(\d{2})(\d{2})$/);
+  if (m2) return (Number(m2[1]) + 1911) + '-' + m2[2] + '-' + m2[3];
+  const m3 = String(raw).match(/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/);
+  if (m3) return m3[1] + '-' + ('0' + m3[2]).slice(-2) + '-' + ('0' + m3[3]).slice(-2);
+  return '';
+}
+
+function searchGmailIncomes_(days) {
+  const query =
+    'newer_than:' + days + 'd (' +
+    'from:oga_cashier@cc.ncu.edu.tw OR subject:撥款通知 OR subject:月薪資 OR subject:津貼撥 OR subject:匯款通知 OR subject:薪資入帳' +
+    ') -subject:登入 -subject:信用卡繳款入帳';
+
+  const threads = GmailApp.search(query, 0, 50);
+  const incomes = [];
+  const seen = {};
+
+  for (let t = 0; t < threads.length; t++) {
+    const msgs = threads[t].getMessages();
+    for (let m = 0; m < msgs.length; m++) {
+      const msg = msgs[m];
+      const msgId = msg.getId();
+      const subject = msg.getSubject() || '';
+      const fallbackDate = Utilities.formatDate(msg.getDate(), 'Asia/Taipei', 'yyyy-MM-dd');
+      const text = stripHtml_(msg.getBody()).replace(/\s+/g, ' ').trim();
+
+      // Split multiple appropriation/payslip tables inside one NCU email
+      const chunks = text.split(/(?=國立中央大學(?:薪俸清單|撥款清單))/);
+      let matchedAny = false;
+
+      for (let c = 0; c < chunks.length; c++) {
+        const chunk = chunks[c];
+        if (!/實發金額|撥款金額/.test(chunk)) continue;
+        const netM = chunk.match(/實發金額\s*(?:\(A-B\))?\s*(?:Net Total\s*\(A-B\))?\s*([\d,]+)/i) ||
+                     chunk.match(/撥款金額\s*(?:Appropriation amount)?\s*([\d,]+)/i);
+        if (!netM) continue;
+        const netAmt = parseFloat(netM[1].replace(/,/g, ''));
+        if (isNaN(netAmt) || netAmt <= 0) continue;
+
+        const grossM = chunk.match(/(?:應發)?小計\s*\(A\)\s*(?:Due Amount subtotal\s*\(A\))?\s*([\d,]+)/i);
+        const dedM = chunk.match(/(?:應扣)?小計\s*\(B\)\s*(?:Deduction Subtotal\s*\(B\))?\s*([\d,]+)/i);
+        const dateM = chunk.match(/入帳日期\s*(?:Paydate)?\s*(\d{3}\/?\d{2}\/?\d{2})/i);
+        const periodM = chunk.match(/中華民國\s*(\d+)\s*年\s*(\d+)\s*月/);
+        const catM = chunk.match(/費用類別\s*[:：]\s*([^\s]+)/);
+        const sumM = chunk.match(/摘要\s*[:：]\s*([^購傳]{2,30})/);
+
+        const d = (dateM && rocToIso_(dateM[1])) || fallbackDate;
+        const gross = grossM ? parseFloat(grossM[1].replace(/,/g, '')) : netAmt;
+        const deduction = dedM ? parseFloat(dedM[1].replace(/,/g, '')) : Math.max(0, gross - netAmt);
+
+        let category = '匯款收入';
+        let title = subject.replace(/\[.*?\]/g, '').trim();
+        if (/薪俸清單|月薪資/.test(chunk) || /月薪資/.test(subject)) {
+          category = '薪資/津貼';
+          title = '國立中央大學 兼職薪資' + (periodM ? '（' + periodM[1] + '年' + periodM[2] + '月）' : '');
+        } else if (/代墊/.test(chunk)) {
+          category = '代墊歸墊';
+          title = '國立中央大學 代墊撥款' + (sumM ? '（' + sumM[1].trim() + '）' : '');
+        } else if (/零用金/.test(chunk) || /零用金/.test(subject)) {
+          category = '零用金/補助';
+          title = '國立中央大學 零用金撥款' + (sumM ? '（' + sumM[1].trim() + '）' : '');
+        }
+
+        const dedupKey = d + '|' + netAmt + '|' + title + '|' + c;
+        if (!seen[dedupKey]) {
+          seen[dedupKey] = true;
+          incomes.push({
+            id: 'inc_' + msgId + '_' + c,
+            d: d,
+            title: title,
+            category: category,
+            gross: gross,
+            deduction: deduction,
+            a: netAmt,
+            source: '國立中央大學撥帳管理系統',
+            note: deduction > 0 ? ('應扣金額 NT$' + deduction) : (catM ? catM[1] : '')
+          });
+        }
+        matchedAny = true;
+      }
+
+      if (!matchedAny) {
+        const amtM = text.match(/(?:匯款金額|入帳金額|轉入金額|實發金額)\s*[:：]?\s*(?:NT\$|\$)?\s*([\d,]+)/i);
+        if (amtM) {
+          const amt = parseFloat(amtM[1].replace(/,/g, ''));
+          const dedupKey = fallbackDate + '|' + amt + '|' + subject;
+          if (!isNaN(amt) && amt > 0 && !seen[dedupKey]) {
+            seen[dedupKey] = true;
+            incomes.push({
+              id: 'inc_' + msgId,
+              d: fallbackDate,
+              title: subject || '匯款入帳通知',
+              category: '匯款收入',
+              gross: amt,
+              deduction: 0,
+              a: amt,
+              source: msg.getFrom() || 'Email 匯款通知',
+              note: ''
+            });
+          }
+        }
+      }
+    }
+  }
+  return incomes;
 }
